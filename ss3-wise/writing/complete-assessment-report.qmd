@@ -1,0 +1,1094 @@
+---
+title: "SS3 Assessment Report"
+date: today
+lang: en
+params:
+  data_file: null
+  assessment_label: null
+  stock_name: null
+  output_dir: null
+  biology_plot_dir: null
+  introduction_asset_dir: null
+  distribution_map_path: null
+  distribution_map_id: null
+  distribution_map_caption: null
+  scorecard_file: null
+  unit_labels: null
+  cached_results_dir: null
+  diagnostic_switches: null
+  diagnostic_preset: standard
+  diagnostic_coverage_path: null
+  reference_point_content_file: null
+  standard_configuration: null
+  forecast_requested: false
+  forecast_status: disabled
+  forecast_output_dir: null
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    html-math-method: plain
+    css: assets/report.css
+    fig-width: 6.69
+    fig-height: 4.5
+    tbl-cap-location: top
+  docx:
+    toc: true
+    number-sections: true
+    reference-doc: reference.docx
+    fig-width: 6.69
+    fig-height: 4.5
+    tbl-cap-location: top
+execute:
+  echo: false
+  warning: false
+  message: false
+  error: false
+---
+
+```{r setup}
+#| include: false
+x <- readRDS(params$data_file)
+source(file.path("..", "workflows", "R", "units.R"))
+parsed <- ss3_extract_saved_parsed(x)
+resolved_units <- ss3_resolve_units(parsed, overrides = params$unit_labels, bundle = x)
+unit_labels <- ss3_units_for_legacy_labels(resolved_units)
+parsed_display <- ss3_scale_parsed_for_display(parsed, resolved_units)
+d <- x$diagnostics
+convergence_display <- x$convergence
+if (is.data.frame(convergence_display) && nrow(convergence_display) &&
+    is.list(x$saved$report_header) && length(x$saved$report_header$objective)) {
+  objective_row <- which(as.character(convergence_display$metric) == "objective")
+  saved_objective <- suppressWarnings(as.numeric(x$saved$report_header$objective[[1L]]))
+  if (length(objective_row) && is.finite(saved_objective) &&
+      !is.finite(suppressWarnings(as.numeric(convergence_display$r4ss_parsed_value[objective_row[[1L]]])))) {
+    convergence_display$r4ss_parsed_value[objective_row[[1L]]] <- saved_objective
+  }
+}
+reference_point_content <- if (!is.null(params$reference_point_content_file) &&
+  file.exists(params$reference_point_content_file)) readRDS(params$reference_point_content_file) else
+  list(table = data.frame(), plots = list(), basis_note = "")
+lh <- if (!is.null(parsed)) tryCatch(ss3diags2::ss3_lhpar(parsed), error = function(e) NULL) else NULL
+source(file.path("..", "workflows", "R", "rendering_helpers.R"))
+b0_definition_table <- ss3_b0_definition_table()
+source(file.path("..", "workflows", "R", "diagnostic_config.R"))
+source(file.path("..", "workflows", "R", "standard_reporting_tables.R"))
+quality_tables <- ss3_reporting_table_views(parsed,
+  if (is.null(params$standard_configuration)) ss3_workflow_options() else params$standard_configuration,
+  reference_point_content)
+source(file.path("..", "workflows", "R", "scorecard_display.R"))
+stock_title <- ss3_stock_title(params$stock_name, params$assessment_label, x$assessment_id)
+source(file.path("..", "workflows", "R", "biology_descriptions.R"))
+source(file.path("..", "workflows", "R", "plotting.R"))
+index_fit <- if (!is.null(parsed)) ss3_plot_index_fit(parsed) else list(plot = NULL, package = NA_character_, reason = "No saved parsed output")
+catch_fit <- if (!is.null(parsed)) ss3_catch_fit_configuration(parsed) else
+  list(status = "unavailable", reason = "No saved parsed output", catchasnumbers = NA,
+    unit = NA_character_, fleets = integer())
+ss3_version <- if (nrow(x$model_set$metadata)) x$model_set$metadata$ss3_version[[1L]] else NA_character_
+biology_description <- ss3_biology_option_summary(parsed, ss3_version)
+human_names <- c(status="Saved-output reader status", ss3_version="Stock Synthesis version", data_file="Data file", control_file="Control file", start_year="First model year", end_year="Last model year", seasons="Seasons", sexes="Sex categories", age_bins="Age classes", areas="Areas", fleets="Fleets", catch_rows="Catch observations", index_rows="Abundance-index observations", age_composition_rows="Age-composition rows", length_composition_rows="Length-composition rows", input_names_match_report="Input names match saved report", starter_version="Starter-file version header", report_version="Saved-report version")
+key_value <- function(row, fields) {
+  fields <- intersect(fields, names(row))
+  vals <- vapply(fields, function(nm) { z <- row[[nm]][1L]; if (!length(z) || is.na(z)) "" else as.character(z) }, character(1))
+  keep <- nzchar(trimws(vals)) & !tolower(trimws(vals)) %in% c("not recorded", "na", "n/a", "unknown")
+  data.frame(Item=unname(human_names[fields[keep]]), Value=unname(vals[keep]), stringsAsFactors=FALSE)
+}
+table_view <- function(z, caption, digits=5, headers=NULL) {
+  if (is.null(z) || !NROW(z)) return(invisible(NULL))
+  z <- as.data.frame(z)
+  if (!is.null(headers)) names(z) <- headers
+  clean_display <- function(x) {
+    x <- gsub("<U\\+2013>|<U\\+2014>", "-", x, ignore.case = TRUE)
+    gsub("<U\\+00B7>", " ", x, ignore.case = TRUE)
+  }
+  caption <- clean_display(caption)
+  names(z) <- clean_display(names(z))
+  for (i in which(vapply(z, is.character, logical(1)))) z[[i]] <- clean_display(z[[i]])
+  knitr::kable(z, digits=digits, caption=caption,
+    format=if (knitr::is_html_output()) "html" else "pipe", row.names=FALSE)
+}
+reference_table_view <- function(z, caption, digits = 3) {
+  if (is.null(z) || !NROW(z)) return(invisible(NULL))
+  z <- as.data.frame(z, check.names = FALSE)
+  if (all(c("Saved value", "Saved SD", "Units") %in% names(z))) {
+    unit <- as.character(z$Units)
+    format_saved <- function(value, unit, missing) {
+      value <- suppressWarnings(as.numeric(as.character(value)))
+      if (!is.finite(value)) return(missing)
+      d <- if (grepl("tonnes", unit, ignore.case = TRUE)) 0L else
+        if (grepl("thousands", unit, ignore.case = TRUE)) 1L else
+          if (grepl("proportion", unit, ignore.case = TRUE)) 3L else
+            if (grepl("yr-1|annual rate", unit, ignore.case = TRUE)) 4L else digits
+      formatC(value, format = "f", digits = d, big.mark = ",")
+    }
+    for (column in c("Saved value", "Saved SD")) {
+      z[[column]] <- vapply(seq_len(nrow(z)), function(i) {
+        value <- z[[column]][i]
+        experimental <- grepl("experimental", z[["SS3 reference quantity"]][i], ignore.case = TRUE)
+        missing <- if (experimental && column == "Saved SD") "Not propagated" else "Not available"
+        format_saved(value, unit[i], missing)
+      }, character(1))
+    }
+  }
+  if (knitr::is_html_output()) {
+    return(knitr::kable(z, caption = caption, format = "html", row.names = FALSE))
+  }
+  if (!requireNamespace("flextable", quietly = TRUE)) {
+    stop("The installed flextable package is required to format reference tables in Word.")
+  }
+  ft <- flextable::flextable(z)
+  ft <- flextable::set_caption(ft, caption = caption)
+  widths <- if (ncol(z) == 3L) c(1.7, 2.35, 2.45) else
+    if (ncol(z) == 4L) c(2.65, 1.15, 1.15, 1.55) else
+      rep(6.5 / ncol(z), ncol(z))
+  for (j in seq_along(widths)) ft <- flextable::width(ft, j = j, width = widths[j])
+  ft <- flextable::set_table_properties(ft, layout = "fixed", width = 1)
+  ft <- flextable::fontsize(ft, size = 8.5, part = "all")
+  ft <- flextable::padding(ft, padding = 2, part = "all")
+  ft <- flextable::valign(ft, valign = "top", part = "body")
+  ft <- flextable::align(ft, j = 1, align = "left", part = "all")
+  if (ncol(z) >= 3L) ft <- flextable::align(ft, j = 2:3, align = "center", part = "body")
+  if (ncol(z) == 4L) ft <- flextable::align(ft, j = 4, align = "left", part = "all")
+  ft <- flextable::bold(ft, part = "header")
+  ft <- flextable::bg(ft, part = "header", bg = "#EAF1F4")
+  ft
+}
+has_rows <- function(z) (is.data.frame(z) || is.matrix(z)) && NROW(z) > 0L
+show_plot <- function(p) { if (inherits(p,"ggplot")) print(p) else grid::grid.draw(p); invisible(NULL) }
+status_badge_html <- function(status) {
+  status <- as.character(status)
+  fill <- ifelse(status == "PASS", "#a5d66f",
+    ifelse(status == "FAIL", "#f4a184", "#d9d9d9"))
+  ink <- ifelse(status == "PASS", "#1b5e20",
+    ifelse(status == "FAIL", "#8a1c1c", "#4d4d4d"))
+  paste0('<span style="display:inline-block;background:', fill,
+    ';color:', ink, ';padding:0.15em 0.55em;border-radius:0.25em;font-weight:700">',
+    status, '</span>')
+}
+switch_enabled <- function(name) {
+  if (is.null(params$diagnostic_switches)) return(FALSE)
+  value <- params$diagnostic_switches[[name]]
+  if (is.null(value) || !length(value)) return(FALSE)
+  if (is.logical(value)) return(isTRUE(value[[1L]]))
+  tolower(trimws(as.character(value[[1L]]))) %in% c("true", "t", "1", "yes")
+}
+coverage <- x$input_coverage
+# CPUEinfo counts configured index series. For displayed data coverage, count
+# the actual saved observation rows instead, excluding rows without observations.
+if (is.data.frame(parsed$cpue) && "Obs" %in% names(parsed$cpue)) {
+  cpue_obs <- suppressWarnings(as.numeric(as.character(parsed$cpue$Obs)))
+  coverage$index_rows <- sum(is.finite(cpue_obs))
+}
+config_fields <- c("seasons","sexes","age_bins","areas","fleets")
+availability_fields <- c("catch_rows","index_rows","age_composition_rows","length_composition_rows")
+inventory_summary <- if (nrow(x$inventory)) as.data.frame(table(x$inventory$role)) else data.frame()
+if (nrow(inventory_summary)) names(inventory_summary) <- c("File category","Files")
+unit_label <- function(key, fallback) {
+  value <- if (is.list(unit_labels)) unit_labels[[key]] else NULL
+  if (is.null(value) || !length(value) || is.na(value) || !nzchar(value)) fallback else as.character(value)
+}
+latest_trajectory <- if (nrow(x$trajectories)) {
+  z <- x$trajectories[order(x$trajectories$quantity,-x$trajectories$year),,drop=FALSE]
+  z[!duplicated(z$quantity),c("quantity","year","value","unit"),drop=FALSE]
+} else data.frame()
+if (nrow(latest_trajectory)) {
+  qnames <- c(spawning_biomass="Spawning biomass", recruitment="Recruitment", catch="Catch", fishing_mortality="Aggregate fishing mortality")
+  latest_trajectory$quantity <- unname(qnames[latest_trajectory$quantity])
+  for (i in seq_len(nrow(latest_trajectory))) {
+    q <- as.character(latest_trajectory$quantity[[i]])
+    key <- switch(q, "Recruitment" = "recruitment", "Aggregate fishing mortality" = "fishing_mortality",
+      "Spawning biomass" = if (identical(tolower(as.character(parsed$SpawnOutputUnits %||% "")), "numbers")) "spawning_output" else "biomass",
+      "Catch" = "catch", "")
+    if (q == "Recruitment") latest_trajectory$value[[i]] <- as.numeric(latest_trajectory$value[[i]]) * resolved_units$display_factors[["recruitment"]]
+    latest_trajectory$unit[[i]] <- if (nzchar(key)) unit_label(key, "Native unit not verified") else "Native unit not verified"
+  }
+  latest_trajectory$value <- as.numeric(latest_trajectory$value)
+  latest_trajectory$value <- formatC(latest_trajectory$value, format = "f", digits = 1, big.mark = ",")
+  names(latest_trajectory) <- c("Quantity","Latest year","Saved value","Unit")
+}
+status_labels <- c(index_residuals="Index residuals", age_residuals="Age-composition residuals", pearson_age="Pearson age residuals", osa_age="OSA age residuals", osa_test="OSA Anderson–Darling test", osa_length="OSA length residuals", osa_test_length="Length OSA Anderson–Darling test", runs_index="Index runs test", runs_age="Age-composition runs test", retrospective="Retrospective outputs", mohn="Mohn's rho", population_trajectories="Population trajectories", `hindcast cpue`="Abundance-index hindcast", `hindcast age`="Age-composition hindcast", `hindcast len`="Length-composition hindcast")
+status_table <- x$diagnostic_status[,c("diagnostic","status"),drop=FALSE]
+status_table$diagnostic <- unname(status_labels[status_table$diagnostic])
+names(status_table) <- c("Diagnostic component","Availability")
+status_summary <- as.data.frame(table(status_table$Availability),stringsAsFactors=FALSE)
+names(status_summary) <- c("Availability","Components")
+scorecard <- x$scorecard
+if (!is.null(params$scorecard_file) && nzchar(params$scorecard_file)) {
+  if (!file.exists(params$scorecard_file)) stop("Configured scorecard file not found.")
+  scorecard <- utils::read.csv(params$scorecard_file, stringsAsFactors = FALSE, check.names = FALSE)
+  if (!all(c("diagnostic", "value", "threshold", "status") %in% names(scorecard))) {
+    stop("External scorecard must contain diagnostic, value, threshold, and status columns.")
+  }
+}
+if (nrow(scorecard)) scorecard <- scorecard[,c("diagnostic","value","threshold","status"),drop=FALSE]
+scorecard_view <- ss3wise_scorecard(scorecard, stock_title)
+scorecard_plot <- ss3wise_scorecard_plot(scorecard_view)
+osa_rows <- list()
+for (quantity in if (switch_enabled("osa_statistical_tests")) c("age","length") else character()) {
+  result <- d[[if (quantity=="age") "osa_test" else "osa_test_length"]]
+  if (!is.null(result) && identical(result$status,"available")) { z <- as.data.frame(result$value); z$Composition <- quantity; osa_rows[[length(osa_rows)+1L]] <- z }
+}
+osa_table <- if (length(osa_rows)) do.call(rbind,osa_rows) else NULL
+if (!is.null(osa_table)) {
+  osa_table <- osa_table[,intersect(c("Composition","panel","N","AD","p","result"),names(osa_table)),drop=FALSE]
+  names(osa_table) <- c("Composition","Panel","Sample size","AD statistic","p-value","Screening result")[seq_len(ncol(osa_table))]
+}
+mohn_table <- if (!is.null(d$mohn) && identical(d$mohn$status,"available")) as.data.frame(d$mohn$value) else NULL
+hindcast_rows <- lapply(names(d$hindcast),function(q) { r<-d$hindcast[[q]]; if(is.null(r)||!identical(r$status,"available")||is.null(r$value$mase)) return(NULL); z<-as.data.frame(r$value$mase); z$quantity<-q; z })
+hindcast_table <- if (length(Filter(Negate(is.null),hindcast_rows))) do.call(rbind,Filter(Negate(is.null),hindcast_rows)) else NULL
+if (!is.null(hindcast_table)) {
+  keep_mase <- intersect(c("quantity","MASE","MASE.adj","n.eval"),names(hindcast_table))
+  hindcast_table <- hindcast_table[,keep_mase,drop=FALSE]
+  readable <- c(quantity="Quantity",MASE="Ordinary MASE",MASE.adj="Adjusted MASE",n.eval="Evaluation count")
+  names(hindcast_table) <- unname(readable[names(hindcast_table)])
+}
+retrospective_inventory <- x$model_set$retrospective_inventory
+if (is.data.frame(retrospective_inventory) && nrow(retrospective_inventory)) {
+  keep <- intersect(c("peel","observed_retro_year","status"),names(retrospective_inventory))
+  retrospective_inventory <- retrospective_inventory[,keep,drop=FALSE]
+  names(retrospective_inventory) <- c("Peel year","Observed retrospective year","Saved-output status")[seq_len(ncol(retrospective_inventory))]
+}
+software <- x$software[,intersect(c("package","version","remote_repo","remote_sha"),names(x$software)),drop=FALSE]
+if (nrow(software)) {
+  provenance <- ifelse(is.na(software$remote_repo) | software$remote_repo=="", "Recorded package build", paste(software$remote_repo,software$remote_sha))
+  software <- data.frame(software=software$package,version=software$version,provenance=provenance,stringsAsFactors=FALSE)
+  names(software) <- c("Software or package","Version","Recorded provenance")
+}
+if (requireNamespace("flextable", quietly = TRUE)) {
+  software <- rbind(software, data.frame(
+    `Software or package` = "flextable",
+    Version = utils::packageDescription("flextable")$Version,
+    `Recorded provenance` = "Installed package used for colored OSA result tables",
+    check.names = FALSE, stringsAsFactors = FALSE))
+}
+integrity_counts <- if (nrow(x$source_integrity)) as.data.frame(table(x$source_integrity$status)) else data.frame()
+if (nrow(integrity_counts)) names(integrity_counts) <- c("Hash-check result","Files")
+warning_count <- nrow(x$warnings)
+parameter_count <- if (!is.null(parsed$estimated_non_dev_parameters)) nrow(parsed$estimated_non_dev_parameters) else NA_integer_
+process_result <- NULL
+process_status <- NULL
+tvdevs <- NULL
+export_csv <- function(z, filename) {
+  if (!is.null(params$output_dir) && length(params$output_dir) && nzchar(params$output_dir) && !is.null(z)) {
+    dir.create(params$output_dir, recursive = TRUE, showWarnings = FALSE)
+    utils::write.csv(as.data.frame(z), file.path(params$output_dir, filename), row.names = FALSE, na = "")
+  }
+  invisible(NULL)
+}
+field_value <- function(object, field) {
+  value <- object[[field]]
+  if (is.null(value) || !length(value)) return("")
+  value <- as.character(value)
+  value <- value[!is.na(value) & nzchar(value)]
+  if (!length(value)) "" else paste(unique(value), collapse = ", ")
+}
+biology_metadata <- if (is.null(parsed)) NULL else data.frame(
+  `Saved SS3 field` = c("Growth model option", "Natural mortality option", "Maturity option",
+    "Fecundity option", "Stock-recruit relationship option", "Sex count",
+    "Accumulation/plus-group age", "Season count", "Area count", "Spawning season", "Spawning month", "Spawn timing in season",
+    "Spawning output label"),
+  `Saved value` = vapply(c("GrowthModel_option", "NatMort_option", "Maturity_option",
+    "Fecundity_option", "SRRtype", "nsexes", "accuage", "nseasons", "nareas",
+    "Spawn_seas", "Spawn_month", "Spawn_timing_in_season", "SpawnOutputLabel"),
+    function(field) field_value(parsed, field), character(1)),
+  check.names = FALSE, stringsAsFactors = FALSE)
+if (!is.null(biology_metadata)) biology_metadata <- biology_metadata[
+  nzchar(trimws(biology_metadata[["Saved value"]])), , drop = FALSE]
+osa_display <- if (is.null(osa_table) || !nrow(osa_table)) {
+  data.frame(Composition = character(), `Screening result` = character(), check.names = FALSE)
+} else {
+  z <- osa_table
+  if ("result" %in% names(z)) names(z)[names(z) == "result"] <- "Screening result"
+  z
+}
+diagnostic_coverage_file <- if (!is.null(params$output_dir) && nzchar(params$output_dir))
+  file.path(params$output_dir, "diagnostic-module-coverage.csv") else ""
+diagnostic_coverage_table <- if (nzchar(diagnostic_coverage_file) && file.exists(diagnostic_coverage_file))
+  utils::read.csv(diagnostic_coverage_file, stringsAsFactors = FALSE) else data.frame()
+export_csv(osa_display, "osa-screen-results.csv")
+osa_flextable <- if (nrow(osa_display)) flextable::flextable(osa_display) else NULL
+if (!is.null(osa_flextable)) osa_flextable <- flextable::set_caption(osa_flextable,
+  caption = "OSA Anderson-Darling screening results")
+osa_result_col <- match("Screening result", names(osa_display))
+if (!is.na(osa_result_col) && nrow(osa_display)) {
+  status_value <- as.character(osa_display[[osa_result_col]])
+  for (status in c("PASS", "FAIL", "Unavailable", "Not applicable")) {
+    rows <- which(status_value == status)
+    if (length(rows)) {
+      fill <- switch(status, PASS = "#d9ead3", FAIL = "#f4cccc", "#e6e6e6")
+      ink <- switch(status, PASS = "#1b5e20", FAIL = "#8a1c1c", "#4d4d4d")
+      osa_flextable <- flextable::bg(osa_flextable, i = rows, j = osa_result_col,
+        bg = fill, part = "body")
+      osa_flextable <- flextable::color(osa_flextable, i = rows, j = osa_result_col,
+        color = ink, part = "body")
+      osa_flextable <- flextable::bold(osa_flextable, i = rows, j = osa_result_col,
+        bold = TRUE, part = "body")
+    }
+  }
+}
+```
+
+This concise document summarizes a saved Stock Synthesis assessment processed by the validated `ss3-wise` workflow. It reports saved numerical results and technical availability only. It does not evaluate assessment quality, interpret stock status, or provide advice. The source assessment was not executed during report generation.
+
+## General Stock Synthesis model features
+
+<!-- SS3_INTRODUCTION_SECTION -->
+
+## Presentation of the assessment model
+
+<!-- SS3_IF:has_stock_map -->
+
+### Geographical assessment area
+
+```{r}
+#| label: fig-stock-distribution
+#| fig-cap: !expr if (!is.null(params$distribution_map_caption) && nzchar(params$distribution_map_caption)) params$distribution_map_caption else "Verified geographical area associated with the selected stock identifier."
+#| fig-width: 7
+#| fig-height: 4.5
+if (nzchar(params$distribution_map_path) && file.exists(params$distribution_map_path))
+  knitr::include_graphics(params$distribution_map_path, rel_path = FALSE)
+```
+
+<!-- SS3_END_IF -->
+
+### Identification and configuration
+
+```{r}
+#| label: tbl-assessment-configuration
+identity <- key_value(x$model_set$metadata,c("ss3_version","data_file","control_file","start_year","end_year"))
+identity <- rbind(data.frame(Item="Assessment identifier", Value=x$assessment_id), identity)
+structure <- key_value(coverage,config_fields)
+age_values <- if (!is.null(parsed)) suppressWarnings(as.numeric(as.character(parsed$agebins))) else numeric()
+age_values <- sort(unique(age_values[is.finite(age_values)]))
+age_display <- if (length(age_values)) paste(age_values, collapse = ", ") else "Unavailable in saved metadata"
+if (nrow(structure)) structure$Value[structure$Item == "Age classes"] <- age_display
+observations <- key_value(coverage,availability_fields)
+assessment_configuration <- rbind(data.frame(Group="Assessment",identity), data.frame(Group="Model structure",structure), data.frame(Group="Available observations",observations))
+if (!is.null(parsed)) {
+  catch_codes <- unique(as.character(parsed$catch_units))
+  catch_codes <- catch_codes[!is.na(catch_codes) & nzchar(catch_codes)]
+  unit_summary <- data.frame(
+    Group = "Units",
+    Item = c("Catch unit code(s)", "Catch", "Spawning biomass", "Recruitment",
+      "Biological weight", "Biological length", "Fishing mortality", "Spawning-output units"),
+    Value = c(if (length(catch_codes)) paste(catch_codes, collapse = ", ") else "Not recorded",
+      unit_label("catch", "Not verified"), unit_label("biomass", "Not verified"),
+      unit_label("recruitment", "Not verified"), unit_label("weight", "Not verified"),
+      unit_label("length", "Not verified"), unit_label("fishing_mortality", "Not verified"),
+      field_value(parsed, "SpawnOutputUnits")),
+    stringsAsFactors=FALSE)
+  assessment_configuration <- rbind(assessment_configuration,
+    unit_summary)
+}
+table_view(assessment_configuration,"Assessment identity, configuration and data coverage")
+```
+
+Input file names and configuration are reported as recorded. Undocumented biological assumptions remain unspecified. `r if (nzchar(x$read_reason)) paste("Reader note:",x$read_reason) else "No reader limitation was recorded."`
+
+<!-- SS3_IF:has_observations -->
+### Data availability
+
+```{r}
+#| label: fig-input-data-availability
+#| fig-cap: "Overview of observation groups represented in the saved assessment inputs."
+#| fig-height: 5
+if (!is.null(parsed)) {
+  result <- ss3_plot_data_availability(parsed)
+  if (result$package == "ss3diags2") show_plot(result$plot) else tryCatch(r4ss::SSplotData(parsed, subplots = 1:2, plot = TRUE, print = FALSE, plotdir = tempdir(), datatypes = "all", verbose = FALSE), error = function(e) cat("No supported native input-data availability plot is available."))
+} else cat("Saved assessment input data are unavailable.")
+```
+<!-- SS3_END_IF -->
+
+<!-- POPULATION_BIOLOGY_SECTION -->
+
+### Model fit and data coverage
+
+Figure captions identify the quantity or observation group represented. Fleet labels, units and model periods are retained from native saved-output plots where present.
+
+```{r}
+#| label: tbl-file-inventory-summary
+table_view(inventory_summary,"Saved source files by broad category")
+```
+
+<!-- SS3_IF:has_index -->
+```{r}
+#| label: fig-index-fit
+#| fig-cap: "Saved observed and expected abundance-index values; only recorded observation rows are displayed."
+if (is.null(parsed) || !is.data.frame(parsed$cpue) || !nrow(parsed$cpue)) cat("No saved abundance-index fit rows are available.") else { result <- index_fit; if (result$package == "ss3diags2") show_plot(result$plot) else tryCatch(r4ss::SSplotIndices(parsed, subplots = 2:3, plot = TRUE, print = FALSE, plotdir = tempdir(), verbose = FALSE), error = function(e) cat("The saved abundance-index fit could not be displayed from this bundle.")) }
+```
+`r ss3_saved_index_coverage_note(parsed, index_fit)`
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_age_composition -->
+`r if (has_rows(parsed$agedbase)) "Age-composition observations are available; the native ss3diags2 observed and expected comparison is shown below." else "Age-composition observations are unavailable in this saved bundle."`
+
+```{r}
+#| label: fig-age-composition-fit
+#| fig-cap: "Saved observed and expected age compositions grouped by fleet and composition type."
+#| fig-height: 5
+if (has_rows(parsed$agedbase)) { result <- ss3_plot_age_composition_fit(parsed); if (result$package == "ss3diags2") show_plot(result$plot) else tryCatch(r4ss::SSplotComps(parsed,kind="AGE",subplots=24,fleets=sort(unique(as.integer(as.character(parsed$agedbase$Fleet)))),plot=TRUE,print=FALSE,verbose=FALSE,mainTitle=TRUE),error=function(e) cat("The native age-composition summary could not be generated from this saved bundle.")) } else cat("No age-composition observations are available.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_catch -->
+```{r}
+#| label: fig-catch-fit
+#| fig-cap: !expr paste0("Observed and expected retained catches in matched SS3 catch units (", catch_fit$unit, "); native r4ss catch-fit panel.")
+if (has_rows(parsed$catch) && identical(catch_fit$status, "available")) {
+  catch_labels <- c("Harvest rate/year", "Continuous F", "Landings", "Total catch",
+    "Predicted discards", "Discard fraction", "(tonnes)",
+    "(thousands of individuals)", "Observed and expected", "aggregated across seasons")
+  tryCatch(r4ss::SSplotCatch(parsed, subplots = 3, plot = TRUE, print = FALSE,
+    catchasnumbers = catch_fit$catchasnumbers, labels = catch_labels,
+    plotdir = tempdir(), verbose = FALSE), error = function(e) cat("Native catch-fit plot is unavailable: ", conditionMessage(e)))
+} else cat(catch_fit$reason)
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_alk -->
+```{r}
+#| label: fig-age-length-key
+#| fig-cap: "Age-length key represented in the saved assessment; length units are listed with assessment configuration."
+if (!is.null(parsed$ALK)) {
+  tryCatch(r4ss::SSplotAgeMatrix(parsed, option = 1, plot = TRUE, print = FALSE,
+    plotdir = tempdir()), error = function(e) cat("Native age–length key plot is unavailable: ", conditionMessage(e)))
+} else cat("An age–length key is unavailable in this saved output.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_caal -->
+```{r}
+#| label: fig-conditional-age-at-length
+#| fig-cap: "Conditional age-at-length residual display from the saved model output where supported."
+caal_residuals <- if (!is.null(parsed)) tryCatch(ss3diags2::ss3_resid(parsed,
+  quant = "con", long = TRUE), error = function(e) NULL) else NULL
+if (is.data.frame(caal_residuals) && nrow(caal_residuals)) {
+  tryCatch(show_plot(ss3diags2::ss3plot_caal(caal_residuals,
+    lhpar = ss3diags2::ss3_lhpar(parsed))),
+    error = function(e) cat("Conditional age-at-length plot is unavailable: ", conditionMessage(e)))
+} else cat("Conditional age-at-length observations are unavailable in this saved output.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_trajectories -->
+### Population trajectories
+
+```{r}
+#| label: fig-population-trajectories
+#| fig-cap: "Saved spawning biomass, recruitment, catch and aggregate fishing mortality with uncertainty where available; units are listed with assessment configuration."
+#| fig-height: 7
+if (!is.null(parsed) && nrow(x$trajectories)) tryCatch({ stock<-ss3diags2::ss3stk(parsed_display,output="mle"); types<-c("SSB","Rec","Catch","F"); plots<-lapply(types,function(type) ss3diags2::ss3plot_trj(stock,type=type,refpts=FALSE,ci=TRUE,text=TRUE)); if(requireNamespace("ggplot2",quietly=TRUE)){ylab<-c(SSB=paste0("Spawning biomass (",unit_labels[["spawning_output"]],")"),Rec=paste0("Recruitment (",unit_labels[["recruitment"]],")"),Catch=paste0("Catch (",unit_labels[["catch"]],")"),F=paste0("Fishing mortality (",unit_labels[["fishing_mortality"]],")"));plots<-Map(function(p,t)p+ggplot2::labs(y=ylab[[t]]),plots,types)}; grid::grid.draw(gridExtra::arrangeGrob(grobs=plots,ncol=2L)) },error=function(e) cat("A trajectory panel could not be displayed from this saved bundle.")) else cat("No saved population trajectory series are available.")
+```
+
+Figure @fig-population-trajectories presents the four quantities from the saved model object; uncertainty intervals appear where supported by that output.
+
+```{r}
+#| label: tbl-latest-values
+table_view(latest_trajectory,"Latest saved value for each extracted population quantity")
+```
+<!-- SS3_END_IF -->
+
+### Native parameter diagnostics
+
+```{r}
+#| label: tbl-native-estimated-parameters
+#| results: asis
+if (identical(quality_tables$native$parameters$status, "available")) {
+  if (knitr::is_html_output()) {
+    cat("<p>Estimated parameters excluding deviations. Red marks gradients above 0.001 in absolute value, bounds or status warnings.</p>",
+      quality_tables$native$parameters$html)
+  } else ss3_native_table_word(quality_tables$native$parameters, "Estimated parameters excluding deviations")
+} else cat(quality_tables$native$parameters$reason)
+```
+
+```{r}
+#| label: tbl-native-correlated-parameters
+#| results: asis
+if (identical(quality_tables$native$correlations$status, "available")) {
+  if (knitr::is_html_output()) {
+    cat("<p>Parameter pairs ordered by absolute correlation. Red marks values above 0.95 in absolute value.</p>",
+      quality_tables$native$correlations$html)
+  } else ss3_native_table_word(quality_tables$native$correlations, "Highly correlated parameter pairs")
+} else cat(quality_tables$native$correlations$reason)
+```
+
+## Reference points
+
+### StockPilot reference-point configuration
+
+```{r}
+#| label: tbl-stockpilot-standard-configuration
+table_view(quality_tables$configuration, "Configured and applied reference-point settings")
+```
+
+Regime-based window changes require analyst approval. Applied settings are shown when recorded in the saved calculation.
+
+### Unfished spawning biomass definitions
+
+```{r}
+#| label: tbl-b0-definitions
+reference_table_view(b0_definition_table,
+  "Method construction, assumptions and availability",
+  digits = 3)
+```
+
+The table above defines methods only; it does not supply stock-specific values. The following numerical quantities are drawn from saved assessment output. A reference point that was not calculated or is not available in that output is not inferred.
+
+<!-- SS3_IF:has_reference_point_table -->
+### Stock-specific biological reference quantities
+
+```{r}
+#| label: tbl-biological-reference-points
+reference_table_view(reference_point_content$table, "Available biological and management reference quantities", digits = 3)
+```
+
+`r if (nzchar(reference_point_content$basis_note)) reference_point_content$basis_note`
+
+Only values present in saved assessment output are reported. Missing B₀, Blim, Btarget, F or benchmark-window fields are not inferred; experimental and post-processing methods have no stock-specific value unless separately calculated and validated.
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_reference_point_comparison -->
+```{=openxml}
+<w:p><w:pPr><w:sectPr><w:type w:val="nextPage"/></w:sectPr></w:pPr></w:p>
+```
+
+### Historical stock status against reference points
+
+```{r, fig.cap=reference_point_content$captions$comparison}
+#| label: fig-reference-point-comparison
+#| fig-width: 10
+#| fig-height: 5.615
+#| out-width: 10in
+show_plot(reference_point_content$plots$comparison)
+```
+```{=openxml}
+<w:p><w:pPr><w:sectPr><w:type w:val="nextPage"/><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:pPr></w:p>
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_relative_biomass -->
+### Stock biomass relative to the `r reference_point_content$basis_label`
+
+```{r, fig.cap=reference_point_content$captions$relative_biomass}
+#| label: fig-relative-spawning-biomass
+#| fig-height: 5.5
+show_plot(reference_point_content$plots$relative_biomass)
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_relative_fishing_mortality -->
+### Fishing mortality relative to the `r reference_point_content$fishing_basis_label`
+
+```{r, fig.cap=reference_point_content$captions$relative_fishing_mortality}
+#| label: fig-relative-fishing-mortality
+#| fig-height: 5.5
+show_plot(reference_point_content$plots$relative_fishing_mortality)
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_reference_point_kobe -->
+### Kobe plot
+
+```{r, fig.cap=reference_point_content$captions$kobe}
+#| label: fig-reference-point-kobe
+#| fig-height: 5.5
+show_plot(reference_point_content$plots$kobe)
+```
+<!-- SS3_END_IF -->
+
+### Biological data exports
+
+Detailed biological fields, parameters, weight-at-age values and native figure inventories are preserved in the accompanying machine-readable CSV exports. The report presents the supported biological figures and concise model descriptions above.
+
+```{r}
+#| label: export-biological-structure
+if (is.data.frame(biology_metadata) && nrow(biology_metadata)) export_csv(biology_metadata, "biological-structure-fields.csv")
+```
+
+```{r}
+#| label: export-biological-parameters
+if (has_rows(parsed$Growth_Parameters)) {
+  bio_pars <- as.data.frame(parsed$Growth_Parameters)
+  keep <- intersect(c("Yr", "Sex", "Platoon", "A1", "A2", "L_a_A1", "L_a_A2", "K", "A_a_L0", "Linf", "CVmin", "CVmax", "natM_amin", "natM_max", "M_age0", "M_nages", "WtLen1", "WtLen2", "Mat1", "Mat2", "Fec1", "Fec2"), names(bio_pars))
+  export_csv(bio_pars[, keep, drop = FALSE], "biological-parameter-fields.csv")
+}
+```
+
+```{r}
+#| label: export-weight-at-age
+if (has_rows(parsed$wtatage)) {
+  weight_age <- as.data.frame(parsed$wtatage)
+  year_field <- intersect(c("year", "Yr", "Year"), names(weight_age))
+  if (length(year_field)) {
+    years <- suppressWarnings(as.numeric(as.character(weight_age[[year_field[[1L]]]])))
+    if (any(is.finite(years))) weight_age <- weight_age[which(is.finite(years) & years %in% range(years, na.rm = TRUE)), , drop = FALSE]
+  }
+  export_csv(weight_age, "weight-at-age-edge-years.csv")
+}
+```
+
+```{r}
+#| label: export-biological-figure-inventory
+inventory_path <- if (!is.null(params$biology_plot_dir) && nzchar(params$biology_plot_dir))
+  file.path(params$biology_plot_dir, "biological-figure-inventory.csv") else ""
+if (nzchar(inventory_path) && file.exists(inventory_path)) {
+  biological_figures <- utils::read.csv(inventory_path, stringsAsFactors = FALSE)
+  export_csv(biological_figures, "biological-figure-inventory.csv")
+  keep <- intersect(c("native_function", "subplot", "biological_process", "title",
+    "output_filename", "presentation_selected", "selection_reason"), names(biological_figures))
+  biological_figures <- biological_figures[, keep, drop = FALSE]
+  names(biological_figures) <-
+    c("Native plotting function", "Subplot", "Biological process", "Figure title",
+      "Output file", "In main section", "Selection reason")[seq_along(keep)]
+} else cat("The full biological figure inventory is retained in the adjacent technical archive.")
+```
+
+The selected biological figures appear in the Population Biology section above. Every nonempty, deduplicated native plot, including unselected variants, remains in the adjacent technical archive and is listed in the inventory.
+
+```{r}
+#| label: fig-selectivity
+#| fig-cap: "Saved selectivity curves by fleet and selectivity form where available."
+#| fig-height: 5
+if (!is.null(parsed)) {
+  result <- ss3_plot_selectivity(parsed)
+  if (result$package == "ss3diags2") show_plot(result$plot) else tryCatch(r4ss::SSplotSelex(parsed, plot = TRUE, print = FALSE, plotdir = tempdir(), verbose = FALSE), error = function(e) cat("Native selectivity plots are unavailable for this saved output: ", conditionMessage(e)))
+} else cat("Saved model output is unavailable.")
+```
+
+<!-- SS3_IF:has_length_composition -->
+### Fleet data and composition fits
+
+Fleet-level fit figures use the validated ss3diags2 composition objects. The annual and pooled displays preserve the existing SS3 Diagnostics and Plotting workflow convention; fleets without composition data are omitted by the package interfaces.
+
+```{r}
+#| label: fig-catch-and-sample-size
+#| fig-cap: "Saved catch series and composition sample sizes by fleet where the corresponding observations are available."
+#| fig-height: 5
+if (!is.null(parsed)) {
+  tryCatch({
+    length_data <- if (is.data.frame(parsed$lendbase) && nrow(parsed$lendbase)) tryCatch(ss3diags2::ss3_lencomp(parsed), error = function(e) NULL) else NULL
+    if (!is.null(length_data) && length(length_data)) ss3diags2::ss3plot_nsamp(length_data)
+  }, error = function(e) cat("Native catch plot is unavailable: ", conditionMessage(e)))
+} else cat("Saved model output is unavailable.")
+```
+
+```{r}
+#| label: fig-length-fits-by-fleet
+#| fig-cap: "Observed and expected length compositions grouped by the fleet names and years available in the saved assessment; length units are listed with assessment configuration."
+#| fig-height: 7
+#| results: asis
+length_obs <- if (!is.null(parsed)) tryCatch(ss3diags2::ss3_lencomp(parsed), error = function(e) NULL) else NULL
+length_fit <- if (!is.null(parsed)) tryCatch(ss3diags2::ss3_lencomp(parsed, what = "exp"), error = function(e) NULL) else NULL
+if (!is.null(length_obs) && length(length_obs) && !is.null(length_fit)) {
+  for (fleet in names(length_obs)) {
+    tryCatch(print(ss3diags2::ss3plot_comps(length_obs[fleet], fit = length_fit[fleet], type = "annual")), error = function(e) cat("Annual fit unavailable for this fleet: ", conditionMessage(e)))
+    tryCatch(print(ss3diags2::ss3plot_ridges(length_obs[fleet], fit = length_fit[fleet], type = "both", lhpar = ss3diags2::ss3_lhpar(parsed))), error = function(e) cat("Ridge display unavailable for this fleet: ", conditionMessage(e)))
+  }
+}
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_sex_ratio -->
+```{r}
+#| label: fig-sex-ratio
+#| fig-cap: "Observed and expected sex ratios for fleets with both female and male length-composition observations."
+#| fig-height: 5
+sex_fleets <- if (!is.null(length_obs) && length(length_obs)) names(length_obs)[vapply(length_obs, function(z) all(c("F", "M") %in% dimnames(z)$unit), logical(1))] else character()
+if (length(sex_fleets)) {
+  tryCatch(ss3diags2::ss3plot_sexratio(length_obs[sex_fleets], fit = length_fit[sex_fleets]), error = function(e) cat("Sex-ratio panels are unavailable: ", conditionMessage(e)))
+}
+```
+<!-- SS3_END_IF -->
+
+```{r}
+#| label: export-natural-mortality
+if (!is.null(parsed$Natural_Mortality) && nrow(parsed$Natural_Mortality)) {
+  nm <- as.data.frame(parsed$Natural_Mortality)
+  year_field <- intersect(c("Yr", "Year", "year"), names(nm))
+  if (length(year_field)) {
+    years <- suppressWarnings(as.numeric(as.character(nm[[year_field[[1L]]]])))
+    edge_rows <- which(is.finite(years) & years %in% range(years, na.rm = TRUE))
+    nm <- nm[edge_rows, , drop = FALSE]
+  }
+  export_csv(nm, "natural-mortality-edge-years.csv")
+} else cat("Saved natural-mortality values are unavailable.")
+```
+
+Recruitment rows and the stock-recruit function are taken from the saved model object. The native stock-recruit displays above show the fitted relationship and deviations where the saved output supports them. Current input filenames and their pairing with the saved run remain separately documented in the assessment identity tables.
+
+### Reproducibility and technical limitations
+
+```{r}
+#| label: tbl-software-provenance
+table_view(software,"Recorded software and package provenance")
+```
+
+```{r}
+#| label: tbl-source-integrity
+table_view(integrity_counts,"Source-file hash verification counts")
+cat("\nThe full validated technical archive contains every annual trajectory, parameter estimate, covariance-availability record, residual table, warning, diagnostic result, source-file hash and machine-readable export. The concise report does not replace or alter that archive.\n")
+cat("\nParameter-estimate rows retained in the archive: ",ifelse(is.na(parameter_count),"not recorded",parameter_count),".\n",sep="")
+```
+
+The report was rendered from a frozen, previously validated ss3-wise output bundle. Saved tables are reused as recorded. Additional requested life-history and diagnostic displays are generated from the saved parsed report object using native ss3diags2 plotters by default and native r4ss plotters only where ss3diags2 lacks a suitable figure or cannot correctly represent saved values. Process-deviation calculations use 1,000 draws and seed 1. No Stock Synthesis run is executed. Rendering versions and the source-bundle checksum are recorded in the accompanying manifest.
+
+Components marked unavailable reflect the saved files and outputs present in the validated bundle; they do not imply a failed diagnostic. The archive retains detailed reasons, raw warning text, all annual values, and complete diagnostic tables.
+
+**Fiskwise reporting components:** the workflow reuses Quarto rendering, r4ss and ss3diags2 native figures, and the wise-writing pattern of converting validated analytical artifacts into a structured, reproducible document. The SS3-specific bundle reader, metadata mapping, availability summaries and assessment figure selection are ss3-wise components; they do not duplicate a general document authoring engine.
+
+This report contains technical results only and requires review by a responsible human before use.
+
+## Complete model diagnostics
+### Convergence and saved warnings
+
+Saved optimizer and report values are presented without an automatic scientific pass/fail decision. All warning text remains in the technical archive; this summary records its presence.
+
+```{r}
+#| label: tbl-convergence-values
+if (nrow(convergence_display)) { conv<-convergence_display[,c("metric","report_text_value","r4ss_parsed_value"),drop=FALSE]; conv$metric<-gsub("_"," ",conv$metric); fmt_conv<-function(z) ifelse(is.finite(suppressWarnings(as.numeric(z))),formatC(as.numeric(z),format="g",digits=9),as.character(z)); conv$report_text_value<-vapply(conv$report_text_value,fmt_conv,character(1)); conv$r4ss_parsed_value<-vapply(conv$r4ss_parsed_value,fmt_conv,character(1)); names(conv)<-c("Saved convergence item","Report value","Parsed value"); table_view(conv,"Saved convergence values (source precision retained)") } else cat("No saved convergence values are available.")
+```
+
+```{r}
+cat("\n",warning_count," saved warning or note records are retained in the technical archive.\n",sep="")
+```
+
+### Residual and numerical diagnostics
+
+Availability is stated separately from calculation errors. A missing component is not a failed diagnostic. Screening results are summaries, not acceptance decisions.
+
+```{r}
+#| label: tbl-diagnostic-availability
+table_view(status_summary,"Diagnostic components by availability status")
+```
+
+
+The selected diagnostic modules and their saved availability states are listed in the machine-readable diagnostic module coverage file. PASS, FAIL, unavailable, unscored, disabled and calculation-error states remain distinct.
+
+<!-- SS3_IF:has_residual_panels -->
+```{r}
+#| label: fig-residual-panels
+#| fig-cap: "Available saved residual displays: index residuals, index runs and Pearson age-composition residuals. OSA figures are shown separately below."
+#| fig-height: 6
+resid_plots<-list()
+if(is.list(d$index_residuals)&&identical(d$index_residuals$status,"available")) { resid_plots[["Index residuals"]]<-ss3_plot_index_residuals(d$index_residuals$value); resid_plots[["Index runs"]]<-tryCatch(ss3diags2::ss3plot_runs(d$index_residuals$value),error=function(e) NULL) }
+if(is.list(d$pearson_age)&&identical(d$pearson_age$status,"available")) resid_plots[["Pearson age residuals"]]<-tryCatch(ss3diags2::ss3plot_resid(d$pearson_age$value,type="bubble"),error=function(e) NULL)
+resid_plots<-Filter(Negate(is.null),resid_plots)
+if(length(resid_plots)) for(p in resid_plots) show_plot(p) else cat("No saved residual panels are available for display.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_retrospective_or_hindcast -->
+### Retrospective and hindcast summaries
+
+<!-- SS3_IF:has_retrospective -->
+```{r}
+#| label: tbl-retrospective-inventory
+if(is.data.frame(retrospective_inventory)&&nrow(retrospective_inventory)) table_view(retrospective_inventory,"Validated saved retrospective outputs") else cat("No validated retrospective outputs are available in this bundle.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_retrospective -->
+```{r}
+#| label: fig-retrospective
+#| fig-cap: "Saved retrospective SSB, F and ratios to native targets where valid. Dotted lines indicate a ratio of one."
+if(!is.null(d$retrospective)&&identical(d$retrospective$status,"available")) {
+  source(file.path("..", "workflows", "R", "retrospective_plot.R"))
+  tryCatch(print(ss3_plot_saved_retrospective(d)),error=function(e) cat("Saved retrospective trajectories could not be plotted from this bundle."))
+} else cat("Retrospective trajectory panels are unavailable.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_mohn -->
+```{r}
+#| label: tbl-mohn-rho
+if(!is.null(mohn_table)) { names(mohn_table) <- c("Quantity","Peel year","Mohn's rho","Fishing-mortality rho")[seq_len(ncol(mohn_table))]; table_view(mohn_table,"Saved Mohn's rho values and calculation metadata") } else cat("Mohn's rho is unavailable for this saved assessment.")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_hindcast -->
+```{r}
+#| label: tbl-hindcast-mase
+if(!is.null(hindcast_table)) table_view(hindcast_table,"Available saved-output hindcast MASE values") else cat("No hindcast MASE values are available.")
+```
+<!-- SS3_END_IF -->
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_residual_detail -->
+### Complete residual screening details
+
+Runs tests screen the ordering of residual signs against a random-sequence expectation. The report retains the validated package p-values and three-sigma limits; the configured p-value screen is 0.05. These results are shown as individual screens and do not classify the assessment as a whole.
+
+```{r}
+#| label: tbl-runs-tests-complete
+cached_runs <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "runs-test-results.csv") else ""
+if (nzchar(cached_runs) && file.exists(cached_runs)) {
+  run_table <- utils::read.csv(cached_runs, stringsAsFactors = FALSE, check.names = FALSE)
+} else {
+  run_results <- list(
+    `Abundance indices` = tryCatch(ss3diags2::ss3_runs(parsed), error = function(e) NULL),
+    `Length compositions` = tryCatch(ss3diags2::ss3_runs(parsed, quant = "len"), error = function(e) NULL),
+    `Age compositions` = if (has_rows(parsed$agedbase)) tryCatch(ss3diags2::ss3_runs(parsed, quant = "age"), error = function(e) NULL) else NULL
+  )
+  run_results <- Filter(function(z) !is.null(z) && NROW(z), run_results)
+  run_table <- if (length(run_results)) do.call(rbind, lapply(names(run_results), function(label) {
+    z <- as.data.frame(run_results[[label]])
+    z$Series <- label
+    z
+  })) else NULL
+  if (!is.null(run_table)) {
+    keep <- intersect(c("Series", "index", "runs.p", "test", "sigma3.lo", "sigma3.hi"), names(run_table))
+    run_table <- run_table[, keep, drop = FALSE]
+    names(run_table) <- c("Series", "Fleet", "p-value", "Screen result", "3-sigma lower", "3-sigma upper")[seq_len(ncol(run_table))]
+  }
+}
+if (!is.null(run_table) && nrow(run_table)) {
+  export_csv(run_table, "runs-test-results.csv")
+  table_view(run_table, "Runs-test values by available residual series", digits = 3)
+} else cat("Runs-test results are unavailable for these saved residual series.")
+```
+
+<!-- SS3_IF:has_osa_statistical_tests -->
+OSA residuals transform observations using their fitted predictive distributions. The Anderson–Darling test screens their distribution against the standard normal reference; the validated p-value threshold is 0.05. Its results are reported independently of the diagnostic scorecard. Green, red and gray cells mark individual PASS, FAIL, and unavailable/not-applicable screens; colors do not express overall model acceptance.
+
+<!-- SS3_IF:has_any_osa -->
+```{r}
+#| label: tbl-osa-screening-colors
+if (!is.null(osa_flextable)) {
+  osa_flextable <- flextable::autofit(osa_flextable)
+  osa_flextable <- flextable::fontsize(osa_flextable, size = 10, part = "all")
+}
+if (knitr::is_html_output()) {
+  osa_html <- osa_display
+  if ("Screening result" %in% names(osa_html)) osa_html[["Screening result"]] <- vapply(as.character(osa_html[["Screening result"]]), status_badge_html, character(1))
+  knitr::kable(osa_html, format = "html", escape = FALSE, row.names = FALSE, caption = "OSA Anderson-Darling screening results")
+} else if (!is.null(osa_flextable)) osa_flextable
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_osa_age -->
+```{r}
+#| label: fig-osa-age-residuals
+#| fig-cap: "OSA age-composition quantile residuals; green and red backgrounds show the saved Anderson-Darling screens."
+#| fig-width: 10
+#| fig-height: 7
+if (is.list(d$osa_age) && identical(d$osa_age$status, "available")) show_plot(
+  ss3diags2::ss3plot_resid(d$osa_age$value, lhpar = lh,
+    test = switch_enabled("osa_statistical_tests")))
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_osa_age -->
+```{r}
+#| label: fig-osa-age-qq
+#| fig-cap: "OSA age-composition Q-Q residuals colored by the established Anderson-Darling screen."
+#| fig-width: 10
+#| fig-height: 7
+if (is.list(d$osa_age) && identical(d$osa_age$status, "available")) show_plot(
+  ss3diags2::ss3plot_resid(d$osa_age$value, type = "qq",
+    test = switch_enabled("osa_statistical_tests")))
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_osa_length -->
+```{r}
+#| label: fig-osa-length-residuals
+#| fig-cap: "OSA length-composition quantile residuals; green and red backgrounds show the saved Anderson-Darling screens."
+#| fig-width: 10
+#| fig-height: 7
+if (is.list(d$osa_length) && identical(d$osa_length$status, "available")) show_plot(
+  ss3diags2::ss3plot_resid(d$osa_length$value, lhpar = lh,
+    test = switch_enabled("osa_statistical_tests")))
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_osa_length -->
+```{r}
+#| label: fig-osa-length-qq
+#| fig-cap: "OSA length-composition Q-Q residuals colored by the established Anderson-Darling screen."
+#| fig-width: 10
+#| fig-height: 7
+if (is.list(d$osa_length) && identical(d$osa_length$status, "available")) show_plot(
+  ss3diags2::ss3plot_resid(d$osa_length$value, type = "qq",
+    test = switch_enabled("osa_statistical_tests")))
+```
+<!-- SS3_END_IF -->
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_francis -->
+```{r}
+#| label: francis-weights
+francis_cache <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "francis-composition-weights.csv") else ""
+francis <- if (nzchar(params$cached_results_dir)) {
+  if (file.exists(francis_cache)) utils::read.csv(francis_cache, stringsAsFactors = FALSE) else NULL
+} else if (!is.null(parsed)) tryCatch(ss3diags2::ss3_francis(parsed), error = function(e) NULL) else NULL
+if (!is.null(francis) && NROW(francis)) table_view(as.data.frame(francis), "Francis composition-weight screen from the validated diagnostic workflow", digits = 3)
+```
+<!-- SS3_END_IF -->
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_process_or_tvdev -->
+### Process and time-varying series
+
+<!-- SS3_IF:has_process -->
+The process-deviation series compares saved population production with the SS3 benchmark-year calculation. The validated single-model workflow uses 1,000 saved-covariance draws, retains its default complete time range, and applies its nine-year minimum to the statistical screen. A seed of 1 is recorded for repeatable simulation. These package outputs are screening diagnostics only.
+
+```{r}
+#| label: fig-process-deviation
+#| fig-cap: "Process-deviation draws and saved population production series from the validated diagnostic workflow."
+#| fig-height: 5
+set.seed(1L)
+process_result <- NULL
+process_cache <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "process-deviation-screen.csv") else ""
+process_table <- if (nzchar(process_cache) && file.exists(process_cache)) utils::read.csv(process_cache,
+  stringsAsFactors = FALSE, check.names = FALSE) else NULL
+process_error <- NULL
+process_status_cache <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "process-deviation-status.csv") else ""
+process_status <- if (nzchar(process_status_cache) && file.exists(process_status_cache)) {
+  utils::read.csv(process_status_cache, stringsAsFactors = FALSE, check.names = FALSE)
+} else NULL
+process_figure_cache <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "process-deviation-figure.png") else ""
+if (nzchar(process_figure_cache) && file.exists(process_figure_cache)) {
+  process_result <- list(cached_figure = process_figure_cache)
+  knitr::include_graphics(process_figure_cache)
+} else if (nzchar(params$cached_results_dir)) {
+  process_result <- if (!is.null(process_table) && nrow(process_table)) list(cached_result = TRUE) else NULL
+  if (is.null(process_result) && !is.null(process_status) && nrow(process_status)) {
+    process_error <- as.character(process_status$reason[[1L]])
+    cat(process_error)
+  }
+} else if (!is.null(parsed) && !identical(parsed$SpawnOutputUnits, "numbers")) {
+  process_result <- tryCatch({
+    process_stock <- ss3diags2::ss3stk(parsed, output = "iters", iters = 1000L)
+    list(draws = ss3diags2::ss3_procdev(parsed, stk = process_stock))
+  }, error = function(e) { process_error <<- conditionMessage(e); NULL })
+  if (!is.null(process_result)) {
+    tryCatch(ss3diags2::ss3plot_procdev(process_result$draws, parsed), error = function(e) cat("The process-deviation plot could not be generated: ", conditionMessage(e)))
+    if (is.null(process_table)) {
+      process_mle <- tryCatch(ss3diags2::ss3_procdev(parsed), error = function(e) NULL)
+      selected_years <- if (is.null(process_mle)) numeric() else process_mle$year
+      if (length(unique(selected_years)) >= 9L) {
+        process_screen <- tryCatch(ss3diags2::ss3_procdiag(process_mle, L = 10L, p = 0.1, nsim = 999L), error = function(e) NULL)
+        if (!is.null(process_screen)) process_table <- as.data.frame(process_screen$summary)
+      }
+    }
+  }
+} else if (!is.null(parsed) && identical(parsed$SpawnOutputUnits, "numbers")) {
+  process_error <- "Not applicable: saved spawning output is in numbers; the validated process screen requires compatible biomass units."
+}
+if (is.null(process_result) && is.null(process_status)) cat(if (is.null(process_error)) "Process-deviation diagnostic is unavailable from the saved covariance output." else process_error)
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_process -->
+```{r}
+process_display <- if (!is.null(process_table) && nrow(process_table)) process_table[, intersect(c("statistic", "value"), names(process_table)), drop = FALSE] else NULL
+if (!is.null(process_display) && nrow(process_display)) table_view(process_display, "Validated process-deviation statistical screen", digits = 3)
+if (!is.null(process_table) && nrow(process_table)) export_csv(process_table, "process-deviation-screen.csv")
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_regime -->
+### Productivity regime assessment
+
+```{r}
+regime <- utils::read.csv(file.path(params$cached_results_dir, "regime-screen.csv"), check.names = FALSE)
+table_view(regime[, intersect(c("domain", "status", "candidate_start", "p_ar1_null",
+  "current_regime_consecutive_years", "recommended_window_years", "actually_applied_window_years"), names(regime)), drop = FALSE],
+  "Regime screen and configured windows")
+```
+
+Recommendations require analyst approval. Screening is subject to the configured persistence and sensitivity checks.
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_regime_plot -->
+```{r}
+#| label: fig-recruitment-process-screen
+#| fig-cap: "Native STARS screen of fitted Main recruitment deviations."
+knitr::include_graphics(file.path(params$cached_results_dir, "recruitment-regime-figure.png"))
+```
+<!-- SS3_END_IF -->
+
+<!-- SS3_IF:has_tvdev -->
+The saved time-varying series are retained in the diagnostic export. When recruitment deviations already have a selected biological figure, the duplicate diagnostic plot is omitted.
+
+```{r}
+tvdev_cache <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "time-varying-deviations.csv") else ""
+tvdevs <- if (nzchar(tvdev_cache) && file.exists(tvdev_cache)) utils::read.csv(tvdev_cache,
+  stringsAsFactors = FALSE, check.names = FALSE) else
+  if (!is.null(parsed)) tryCatch(ss3diags2::ss3_tvdevs(parsed, wtfleet = 0L), error = function(e) NULL) else NULL
+if (!is.null(tvdevs) && NROW(tvdevs)) export_csv(tvdevs, "time-varying-deviations.csv")
+```
+
+<!-- SS3_IF:show_tvdev_figure -->
+```{r}
+#| label: fig-time-varying-deviations
+#| fig-cap: "Saved recruitment deviations and other exported time-varying series included by the validated workflow."
+#| fig-height: 6
+if (!is.null(tvdevs) && NROW(tvdevs)) {
+  tvdev_figure_cache <- if (nzchar(params$cached_results_dir)) file.path(params$cached_results_dir, "time-varying-deviations-figure.png") else ""
+  if (nzchar(tvdev_figure_cache) && file.exists(tvdev_figure_cache)) knitr::include_graphics(tvdev_figure_cache) else {
+    components <- intersect("Recruitment deviation", unique(as.character(tvdevs$component)))
+    if (length(components)) tryCatch(ss3diags2::ss3plot_tvdevs(tvdevs, components = components, stars = FALSE), error = function(e) cat("Time-varying deviation plots are unavailable: ", conditionMessage(e))) else cat("No recruitment-deviation series were returned for this model.")
+  }
+} else cat("Time-varying deviation information is unavailable in this saved output.")
+```
+<!-- SS3_END_IF -->
+<!-- SS3_END_IF -->
+<!-- SS3_END_IF -->
+
+### Diagnostic coverage matrix
+
+```{r}
+#| label: tbl-diagnostic-coverage
+coverage_matrix <- data.frame(
+  `Validated workflow component` = c("Assessment data and coverage", "Index model fit", "Length and age composition fits", "Life history and selectivity", "Runs tests", "Index residuals", "Pearson and OSA residuals", "OSA Anderson–Darling screens", "Francis composition weights", "Process deviation screen", "Time-varying deviations", "Saved parameter estimates and uncertainty", "Retrospective trajectories and Mohn's rho", "Hindcast performance and MASE", "Stock-status evaluation and advice"),
+  `In report or archive` = c("Report", "Report", "Report and native figures where saved", "Report appendix when present", "Report appendix", "Report", "Report/phase5 archive", "Report with colored screen table", "Report appendix when supported", if (!is.null(process_result)) "Report appendix" else if (!is.null(process_status) && nrow(process_status) && identical(process_status$status[[1L]], "calculation_error")) "Calculation error recorded in saved report" else "Unavailable or not applicable", if (!is.null(tvdevs)) "Report appendix" else "Unavailable", "Phase 5 archive", if (!is.null(d$retrospective) && identical(d$retrospective$status, "available")) "Report and archive" else "Unavailable", if (!is.null(hindcast_table)) "Report and archive" else "Unavailable", "Excluded by technical-review scope"),
+  check.names = FALSE, stringsAsFactors = FALSE)
+table_view(coverage_matrix, "Coverage of the validated single-model diagnostic workflow")
+export_csv(coverage_matrix, "diagnostic-coverage-matrix.csv")
+```
+
+Process simulation settings in this report are recorded as 1,000 iterations with random seed 1; STARS remains disabled as in the validated single-model workflow defaults. Biological fields and saved reports come from saved SS3 outputs. Current input files are separately identified in the metadata table. The saved report records input filenames rather than content hashes, so a filename match alone does not establish that the current input bytes produced the saved output.
+
+All result colors represent their own statistical screening result. Unavailable components remain separate from calculation errors and failed screens. No biological interpretation, assessment-quality conclusion, stock-status evaluation, or advice is provided.
+
+
+
+
+<!-- SS3_IF:has_scorecard -->
+### Diagnostic scorecard
+
+The saved screening results, configured thresholds and status colors are shown once at the end of the diagnostic section. Percentages use only scored PASS and FAIL results; unavailable and unscored tests are excluded. This screen is not an automatic acceptance decision.
+
+```{r}
+#| label: fig-diagnostic-scorecard
+#| fig-cap: "Saved single-model screening scorecard. PASS and FAIL percentages use only scored diagnostics; unavailable results are excluded."
+if (!is.null(scorecard_plot)) show_plot(scorecard_plot)
+```
+
+```{r}
+#| label: tbl-diagnostic-scorecard-summary
+if (nrow(scorecard_view$summary)) table_view(scorecard_view$summary,
+  "Counts and percentages among available scored diagnostics", digits = 1)
+```
+
+```{r}
+#| label: tbl-diagnostic-scorecard-details
+if (nrow(scorecard_view$display)) table_view(scorecard_view$display,
+  "Saved diagnostic values, thresholds, and availability statuses", digits = 4)
+```
+<!-- SS3_END_IF -->
+
+<!-- STOCKPILOT_FORECAST_SECTION -->
+
+<!-- SS3_IF:has_diagnostic_coverage -->
+### Configured diagnostic module availability
+
+```{r}
+#| label: tbl-configured-diagnostic-availability
+if (nrow(diagnostic_coverage_table)) table_view(diagnostic_coverage_table,
+  "Configured diagnostic module availability", digits = 3)
+```
+<!-- SS3_END_IF -->

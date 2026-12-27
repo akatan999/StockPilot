@@ -1,0 +1,10 @@
+list(stock_name = "Pandalus borealis", forecast_horizon = 3L, 
+    reference_point_basis = "MSY", ssb_reference_point_basis = "MSY", 
+    multipliers = c(0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4), zero_F_epsilon = 0.001, 
+    stochastic_simulations = 1000L, stochastic_seed = 20261211L, 
+    stochastic_interval = c(0.025, 0.975), forecast_method = "stochastic", 
+    stochastic_uncertainty_method = "joint_mvln", stochastic_common_random_numbers = TRUE, 
+    forecast_workers = 6L, biomass_threshold_basis = "equilibrium_B0", 
+    blim_fraction = 0.15, btarget_fraction = 0.3, dynamic_B0_years = 3L, 
+    regulated_reference = NULL, regulated_dynamic_B0_value = NULL, 
+    intermediate_catch_tonnes = 4557)

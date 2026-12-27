@@ -1,0 +1,9 @@
+"scenario","scenario_label","multiplier","run_dir","SS3_version","CoVar_rows","simulation_count","seed","max_forecast_relative_difference","input_unchanged","fleet_allocation_status","native_reuse_source"
+0,"Negligible fishing (F = 0.001)",0,"scenario_FMSY_x0_0","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined","verified pilot"
+0.2,"FMSY x 0.2",0.2,"scenario_FMSY_x0_2","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined",NA
+0.4,"FMSY x 0.4",0.4,"scenario_FMSY_x0_4","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined",NA
+0.6,"FMSY x 0.6",0.6,"scenario_FMSY_x0_6","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined",NA
+0.8,"FMSY x 0.8",0.8,"scenario_FMSY_x0_8","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined",NA
+1,"FMSY x 1",1,"scenario_FMSY_x1_0","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined","verified pilot"
+1.2,"FMSY x 1.2",1.2,"scenario_FMSY_x1_2","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined",NA
+1.4,"FMSY x 1.4",1.4,"scenario_FMSY_x1_4","3.30.25.1;_safe;_compile_date:_Jul 30 2026;_Stock_Synthesis_by_Richard_Methot_(NOAA)_using_ADMB_13.2",952890,1000,20261211,0,TRUE,"defined",NA

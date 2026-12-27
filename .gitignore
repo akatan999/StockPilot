@@ -1,0 +1,13 @@
+/outputs/
+/.Rlib/
+/.sp/
+/.quarto/
+**/.quarto/
+.Rhistory
+.RData
+/local-validation/
+# Preserve original compression evidence locally. Only portable copies ship.
+/examples/validated-results/manifest.csv
+/examples/validated-results/CBH/
+/examples/validated-results/YFT/
+/examples/validated-results/Pandalus/

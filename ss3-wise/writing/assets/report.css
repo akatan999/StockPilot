@@ -1,0 +1,47 @@
+/* Keep report figures readable in a browser viewport and intact in print. */
+.quarto-figure,
+figure,
+table {
+  break-inside: avoid-page;
+  page-break-inside: avoid;
+}
+
+figure img,
+.quarto-figure img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  margin-inline: auto;
+  object-fit: contain;
+}
+
+@media screen {
+  .quarto-figure,
+  figure {
+    margin-block: 1.25rem;
+    scroll-margin-top: 2rem;
+  }
+
+  figure img,
+  .quarto-figure img {
+    max-height: 78vh;
+  }
+
+  figcaption {
+    max-width: 72rem;
+    margin: 0.6rem auto 1.4rem;
+  }
+}
+
+@media print {
+  h2 {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  h2 + h3,
+  figure + h3 {
+    break-before: avoid-page;
+    page-break-before: avoid;
+  }
+}

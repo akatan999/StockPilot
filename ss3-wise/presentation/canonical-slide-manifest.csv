@@ -1,0 +1,74 @@
+order,topic_key,slide_id,requirement,applicability,content_role
+1,title,title-slide,required,always,Stock name with configured institutional identity and repository links
+2,architecture,how-stock-synthesis-sub-models-interact,required,always,SS3 architecture overview
+3,architecture,population-sub-model,required,always,Population sub-model
+4,architecture,observation-sub-model,required,always,Observation sub-model
+5,architecture,statistical-sub-model,required,always,Statistical sub-model
+6,architecture,forecast-sub-model-conceptual-overview,required,always,Forecast sub-model overview
+7,architecture,population-model-inputs-supplied-lobster-example,required,always,Approved supplied architecture example
+8,architecture,observation-model-inputs-supplied-lobster-example,required,always,Approved supplied architecture example
+9,architecture,statistical-model-inputs-supplied-lobster-example,required,always,Approved supplied architecture example
+10,architecture,statistical-model-process-supplied-lobster-animation,required,always,Approved supplied process animation
+11,architecture,forecast-model-inputs-supplied-lobster-example,required,always,Approved supplied forecast example
+12,architecture,growth-fitting-animation-supplied-lobster-example-1,required,always,Approved supplied growth animation
+13,architecture,growth-fitting-animation-supplied-lobster-example-2,required,always,Approved supplied growth animation
+14,data,stock-distribution,conditional,verified_map,Verified stock area map only; first slide in Data
+15,data,identity,required,always,Assessment identity and configuration
+16,data,coverage,required,always,Data coverage
+17,data,data-availability,required,always,Observed data availability
+18,model,selectivity,conditional,available_components,Selectivity by available fleet and model dimensions
+19,model,indices,conditional,available_observations,Index fits preserving area and season records
+20,model,compositions,conditional,available_compositions,Composition fits by available type and model dimensions
+21,model,catch-fit,conditional,available_catch_fit,Catch fits
+22,model,population-biology,conditional,available_components,Biological processes and applicable native plots
+23,model,stockrecruit,conditional,available_components,Recruitment deviations and stock-recruit relationship
+24,results,parameter-estimation,required,always,Concise estimation summary; detailed archive retained separately
+25,results,trajectories,required,always,Population trajectories and saved uncertainty
+25.1,results,fishing-impact-cumulative,conditional,available_fishing_impact,Native cumulative fleet fishing impact
+25.2,results,fishing-impact-proportion,conditional,available_fishing_impact,Native proportional fleet contribution to fishing impact
+25.3,results,fishing-impact-annual-fleet,conditional,available_fishing_impact,Native annual fleet fishing impact
+26,results,reference-point-comparison,required,available_bases,Historical status with only scientifically defined bases
+27,results,relative-biomass,required,available_bases,Biomass relative to selected reference
+28,results,relative-fishing-mortality,required,available_bases,F relative to selected reference with proxy identified
+29,results,reference-point-kobe,conditional,available_bases,Conventional same-year Kobe plot
+30,reference-points,b0-definitions,required,always,Reusable native versus experimental B0 method definitions
+31,reference-points,reference-point-table,required,always,Stock-specific values with unavailable and experimental statuses
+32,diagnostics,summary,required,always,Convergence and saved diagnostic summary
+33,diagnostics,osa-results,conditional,available_osa_tests,Separate OSA Anderson-Darling results
+34,diagnostics,runs,conditional,available_runs_tests,Established runs-test results
+35,diagnostics,retrospective,conditional,available_retrospectives,Retrospective coverage and results
+36,diagnostics,mohn-rho,conditional,available_retrospectives,Rho and forecast-corrected rho where supported
+37,diagnostics,hindcast,conditional,available_hindcasts,Hindcast and MASE results
+38,diagnostics,process-diagnostics,conditional,legacy_process_diagnostics,Process error and time-varying diagnostics
+39,diagnostics,diagnostic-scorecard,required,always,Single established scorecard with complete selected applicable coverage
+40,forecasts,forecast-configuration,conditional,forecast_requested,Scenario assumptions and uncertainty limits
+41,forecasts,forecast-scenario-table,conditional,forecast_requested,ICES-style stochastic scenario table
+41b,forecasts,forecast-scenario-risks,conditional,forecast_requested,Scenario changes and risk probabilities
+42,forecasts,forecast-historical_projected_four_panel,conditional,forecast_plot_historical_projected_four_panel,Historical and projected SSB recruitment F and catch
+43,forecasts,forecast-relative_biomass_fishing_mortality,conditional,forecast_plot_relative_biomass_fishing_mortality,Relative biomass and fishing mortality
+44,forecasts,forecast-catch_vs_F_over_reference,conditional,forecast_plot_catch_vs_F_over_reference,Catch versus relative F
+45,forecasts,forecast-subsequent_SSB_vs_F_over_reference,conditional,forecast_plot_subsequent_SSB_vs_F_over_reference,Lagged F versus subsequent SSB
+46,forecasts,forecast-historical_projected_kobe,conditional,forecast_plot_historical_projected_kobe,Historical and projected conventional Kobe
+47,forecasts,forecast-forecast_kobe_density,conditional,forecast_plot_forecast_kobe_density,Paired-draw forecast Kobe density contours
+48,forecasts,forecast-kobe-quadrant-probabilities,conditional,forecast_plot_forecast_kobe_density,Forecast Kobe quadrant probabilities
+49,forecasts,forecast-probability_of_risk,conditional,forecast_plot_probability_of_risk,Configured biological reference-point risk plots
+49.5,forecasts,forecast-availability,conditional,forecast_expected_unavailable,Explicit status when requested forecast results are unavailable or failed
+50,spatial-results,spatial-results-scope,conditional,spatial_window,Spatial result scope and component availability
+51,spatial-results,spatial-ssb-stacked,conditional,spatial-ssb-stacked,Area-specific spawning biomass stacked trajectory
+52,spatial-results,spatial-ssb-lines,conditional,spatial-ssb-lines,Area-specific spawning biomass comparative trajectories
+53,spatial-results,spatial-total-biomass-stacked,conditional,spatial-total-biomass-stacked,Area-specific total biomass stacked trajectory
+54,spatial-results,spatial-total-biomass-lines,conditional,spatial-total-biomass-lines,Area-specific total biomass comparative trajectories
+55,spatial-results,spatial-recruitment-stacked,conditional,spatial-recruitment-stacked,Area-specific recruitment stacked trajectory
+56,spatial-results,spatial-recruitment-lines,conditional,spatial-recruitment-lines,Area-specific recruitment comparative trajectories
+57,spatial-results,spatial-dead-catch-stacked,conditional,spatial-dead-catch-stacked,Area-specific dead catch biomass stacked trajectory
+58,spatial-results,spatial-dead-catch-lines,conditional,spatial-dead-catch-lines,Area-specific dead catch biomass comparative trajectories
+59,spatial-results,spatial-recruitment-allocation-stacked,conditional,spatial-recruitment-allocation-stacked,Model recruitment allocation by area
+60,spatial-results,spatial-recruitment-allocation-lines,conditional,spatial-recruitment-allocation-lines,Model recruitment allocation comparative trajectories
+61,spatial-results,spatial-area-contribution-shares,conditional,spatial-area-contribution-shares,Area contribution shares to stock totals
+62,reference-points,stockpilot-standard-configuration,required,always,Configured and applied reference periods
+63,reference-points,production-process-error,conditional,reference_process_figure,Native population process diagnostic
+64,reference-points,recruitment-recdev-regime-screen,conditional,reference_recruitment_figure,Native recruitment STARS plot
+65,reference-points,productivity-regime-assessment,conditional,reference_recruitment_screen,Regime screen and calendar periods
+66,reference-points,regulated-dynamic-b0-method,conditional,reference_methods,Experimental regulated biomass method
+67,reference-points,regulated-dynamic-f30-method,conditional,reference_methods,Matched historical fishing mortality method
+68,reference-points,historical-unfished-b0-alternatives,conditional,reference_methods,Annual native and regulated biomass comparison

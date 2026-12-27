@@ -1,0 +1,73 @@
+"scenario","year","risk","event","risk_percent"
+"Negligible fishing (F = 0.001)",2025,0.991,"SSB below Blim",99.1
+"Negligible fishing (F = 0.001)",2026,0.392,"SSB below Blim",39.2
+"Negligible fishing (F = 0.001)",2027,0,"SSB below Blim",0
+"FMSY x 0.2",2025,0.991,"SSB below Blim",99.1
+"FMSY x 0.2",2026,0.389,"SSB below Blim",38.9
+"FMSY x 0.2",2027,0,"SSB below Blim",0
+"FMSY x 0.4",2025,0.991,"SSB below Blim",99.1
+"FMSY x 0.4",2026,0.388,"SSB below Blim",38.8
+"FMSY x 0.4",2027,0.002,"SSB below Blim",0.2
+"FMSY x 0.6",2025,0.991,"SSB below Blim",99.1
+"FMSY x 0.6",2026,0.388,"SSB below Blim",38.8
+"FMSY x 0.6",2027,0.012,"SSB below Blim",1.2
+"FMSY x 0.8",2025,0.991,"SSB below Blim",99.1
+"FMSY x 0.8",2026,0.387,"SSB below Blim",38.7
+"FMSY x 0.8",2027,0.049,"SSB below Blim",4.9
+"FMSY x 1",2025,0.991,"SSB below Blim",99.1
+"FMSY x 1",2026,0.386,"SSB below Blim",38.6
+"FMSY x 1",2027,0.138,"SSB below Blim",13.8
+"FMSY x 1.2",2025,0.991,"SSB below Blim",99.1
+"FMSY x 1.2",2026,0.385,"SSB below Blim",38.5
+"FMSY x 1.2",2027,0.287,"SSB below Blim",28.7
+"FMSY x 1.4",2025,0.991,"SSB below Blim",99.1
+"FMSY x 1.4",2026,0.386,"SSB below Blim",38.6
+"FMSY x 1.4",2027,0.511,"SSB below Blim",51.1
+"Negligible fishing (F = 0.001)",2025,0,"SSB above Btarget",0
+"Negligible fishing (F = 0.001)",2026,0,"SSB above Btarget",0
+"Negligible fishing (F = 0.001)",2027,0.36,"SSB above Btarget",36
+"FMSY x 0.2",2025,0,"SSB above Btarget",0
+"FMSY x 0.2",2026,0,"SSB above Btarget",0
+"FMSY x 0.2",2027,0.17,"SSB above Btarget",17
+"FMSY x 0.4",2025,0,"SSB above Btarget",0
+"FMSY x 0.4",2026,0,"SSB above Btarget",0
+"FMSY x 0.4",2027,0.06,"SSB above Btarget",6
+"FMSY x 0.6",2025,0,"SSB above Btarget",0
+"FMSY x 0.6",2026,0,"SSB above Btarget",0
+"FMSY x 0.6",2027,0.021,"SSB above Btarget",2.1
+"FMSY x 0.8",2025,0,"SSB above Btarget",0
+"FMSY x 0.8",2026,0,"SSB above Btarget",0
+"FMSY x 0.8",2027,0.007,"SSB above Btarget",0.7
+"FMSY x 1",2025,0,"SSB above Btarget",0
+"FMSY x 1",2026,0,"SSB above Btarget",0
+"FMSY x 1",2027,0.004,"SSB above Btarget",0.4
+"FMSY x 1.2",2025,0,"SSB above Btarget",0
+"FMSY x 1.2",2026,0,"SSB above Btarget",0
+"FMSY x 1.2",2027,0,"SSB above Btarget",0
+"FMSY x 1.4",2025,0,"SSB above Btarget",0
+"FMSY x 1.4",2026,0,"SSB above Btarget",0
+"FMSY x 1.4",2027,0,"SSB above Btarget",0
+"Negligible fishing (F = 0.001)",2025,0,"F above selected reference",0
+"Negligible fishing (F = 0.001)",2026,0,"F above selected reference",0
+"Negligible fishing (F = 0.001)",2027,0,"F above selected reference",0
+"FMSY x 0.2",2025,0,"F above selected reference",0
+"FMSY x 0.2",2026,0,"F above selected reference",0
+"FMSY x 0.2",2027,0,"F above selected reference",0
+"FMSY x 0.4",2025,0,"F above selected reference",0
+"FMSY x 0.4",2026,0,"F above selected reference",0
+"FMSY x 0.4",2027,0,"F above selected reference",0
+"FMSY x 0.6",2025,0,"F above selected reference",0
+"FMSY x 0.6",2026,0,"F above selected reference",0
+"FMSY x 0.6",2027,0.05,"F above selected reference",5
+"FMSY x 0.8",2025,0,"F above selected reference",0
+"FMSY x 0.8",2026,0.009,"F above selected reference",0.9
+"FMSY x 0.8",2027,0.261,"F above selected reference",26.1
+"FMSY x 1",2025,0,"F above selected reference",0
+"FMSY x 1",2026,0.627,"F above selected reference",62.7
+"FMSY x 1",2027,0.522,"F above selected reference",52.2
+"FMSY x 1.2",2025,0,"F above selected reference",0
+"FMSY x 1.2",2026,0.989,"F above selected reference",98.9
+"FMSY x 1.2",2027,0.705,"F above selected reference",70.5
+"FMSY x 1.4",2025,0,"F above selected reference",0
+"FMSY x 1.4",2026,1,"F above selected reference",100
+"FMSY x 1.4",2027,0.81,"F above selected reference",81

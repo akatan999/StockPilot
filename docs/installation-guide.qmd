@@ -1,0 +1,47 @@
+---
+title: "StockPilot v1.0 Installation Guide"
+author: "Prof. Massimiliano Cardinale"
+toc: true
+number-sections: true
+format:
+  html:
+    embed-resources: true
+  typst: default
+---
+
+# Prepare the workstation
+
+Use Windows, R 4.5.0 or a compatible version, RStudio if desired, Quarto, and PowerShell. Windows was used for owner acceptance. Other platforms have no independent implementation test. Select an SS3 executable compatible with the source assessment. Official SS3 binaries and assessment input data are external dependencies. The accepted CBH and Pandalus assessments used SS3 3.30.25.1.
+
+Use a short, writable output path. Keep outputs outside the original assessment and retain the generated logs and resolved configuration.
+
+# Install dependencies
+
+From the repository root, run `Rscript install/install-missing.R .Rlib` in a terminal with R on PATH. This installs the listed dependencies into an isolated folder. GitHub-hosted packages use the revisions in [install/dependencies.csv](../install/dependencies.csv). Dependencies may require Rtools on Windows. The installer does not upgrade the default R library.
+
+In a fresh RStudio session, add the chosen library with `.libPaths(c(normalizePath(".Rlib"), .libPaths()))`, then source `install/check.R` from the repository root. Read its version and availability output. Run `quarto check` in a terminal. If Quarto is not detected, set `stockpilot_config$quarto_bin` to its executable in the configuration.
+
+# Configure and run
+
+Copy [StockPilot_user_config.R](../config/StockPilot_user_config.R) to a local file. The template describes defaults, alternatives, units, dependencies and examples. Choose fresh or saved mode, the assessment path, destination and modules.
+
+```r
+stockpilot_config_file <- "path/to/StockPilot_user_config.R"
+source("path/to/StockPilot/StockPilot.R")
+```
+
+The master locates the installed repository automatically. Relative paths in the configuration use its own directory. For a fresh fit supply `starter.ss`, its two named files, `forecast.ss`, and any required extras such as `ss3.par` or `wtatage.ss`. Keep the assessment inputs together. The original source is read-only. For saved reporting set `retro_peels = 0L`, supply a compatible bundle and optional diagnostics/forecasts, and select presentation, report or both. See the [user manual](user-manual.html).
+
+The owner tested fresh Pandalus end to end and completed an independent installation into an initially empty R library. The saved-results acceptance reproduced the Full presentation and both technical reports without SS3. See the [release acceptance report](../RELEASE_ACCEPTANCE.md) for the tested environment and package version differences.
+
+# Geography and examples
+
+Set `geography = list(stock_code = "pra.27.3a4a", database_root = "path/to/local/database")` for direct lookup of `pra.27.3a4a/shapefiles/pra.27.3a4a.zip` in the [SS3 Worldwide Database](https://github.com/akatan999/ss3-worldwide). The bundled Natural Earth coastline is used unless you configure `coastline_file` and the matching layer. Set the code to `NULL` for the optional automatic lookup, which requires an unambiguous fit. A verified map appears first in the Full presentation Data window.
+
+The three saved examples do not require SS3. Follow the [CBH](../examples/CBH/README.md), [Pandalus](../examples/Pandalus/README.md) or [YFT](../examples/YFT/README.md) guide. Original assessment inputs and stock polygon archives are retrieved separately where authorised. See [asset rights](../ASSET_RIGHTS.md) for applicable notices and source-data requirements.
+
+# Forecast and output checks
+
+The public management forecast is stochastic. The nominal zero scenario uses absolute native apical F = 0.001 and reports actual catches. Set `zero_F_epsilon = 0` for an explicitly exact-zero management scenario. Unfished biological references remain at exact zero.
+
+The only public presentation formats are modular Full, Standard and Custom HTML. For a word-processing report enable the `report` module and choose `docx` or `c("html", "docx")`. See the output's slide manifest, run log and report manifest for successful, skipped and unavailable sections. Resolve missing dependencies before rerendering. With saved outputs, diagnose file compatibility before requesting any new SS3 run.

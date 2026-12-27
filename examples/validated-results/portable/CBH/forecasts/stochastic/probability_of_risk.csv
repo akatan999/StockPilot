@@ -1,0 +1,121 @@
+"scenario","year","risk","event","risk_percent"
+"Regulated F30 x 0",2025,0,"SSB below Blim",0
+"Regulated F30 x 0",2026,0,"SSB below Blim",0
+"Regulated F30 x 0",2027,0,"SSB below Blim",0
+"Regulated F30 x 0",2028,0,"SSB below Blim",0
+"Regulated F30 x 0",2029,0,"SSB below Blim",0
+"Regulated F30 x 0.2",2025,0,"SSB below Blim",0
+"Regulated F30 x 0.2",2026,0,"SSB below Blim",0
+"Regulated F30 x 0.2",2027,0,"SSB below Blim",0
+"Regulated F30 x 0.2",2028,0,"SSB below Blim",0
+"Regulated F30 x 0.2",2029,0,"SSB below Blim",0
+"Regulated F30 x 0.4",2025,0,"SSB below Blim",0
+"Regulated F30 x 0.4",2026,0,"SSB below Blim",0
+"Regulated F30 x 0.4",2027,0,"SSB below Blim",0
+"Regulated F30 x 0.4",2028,0,"SSB below Blim",0
+"Regulated F30 x 0.4",2029,0,"SSB below Blim",0
+"Regulated F30 x 0.6",2025,0,"SSB below Blim",0
+"Regulated F30 x 0.6",2026,0,"SSB below Blim",0
+"Regulated F30 x 0.6",2027,0,"SSB below Blim",0
+"Regulated F30 x 0.6",2028,0,"SSB below Blim",0
+"Regulated F30 x 0.6",2029,0,"SSB below Blim",0
+"Regulated F30 x 0.8",2025,0,"SSB below Blim",0
+"Regulated F30 x 0.8",2026,0,"SSB below Blim",0
+"Regulated F30 x 0.8",2027,0,"SSB below Blim",0
+"Regulated F30 x 0.8",2028,0,"SSB below Blim",0
+"Regulated F30 x 0.8",2029,0,"SSB below Blim",0
+"Regulated F30 x 1",2025,0,"SSB below Blim",0
+"Regulated F30 x 1",2026,0,"SSB below Blim",0
+"Regulated F30 x 1",2027,0,"SSB below Blim",0
+"Regulated F30 x 1",2028,0,"SSB below Blim",0
+"Regulated F30 x 1",2029,0,"SSB below Blim",0
+"Regulated F30 x 1.2",2025,0,"SSB below Blim",0
+"Regulated F30 x 1.2",2026,0,"SSB below Blim",0
+"Regulated F30 x 1.2",2027,0,"SSB below Blim",0
+"Regulated F30 x 1.2",2028,0,"SSB below Blim",0
+"Regulated F30 x 1.2",2029,0,"SSB below Blim",0
+"Regulated F30 x 1.4",2025,0,"SSB below Blim",0
+"Regulated F30 x 1.4",2026,0,"SSB below Blim",0
+"Regulated F30 x 1.4",2027,0,"SSB below Blim",0
+"Regulated F30 x 1.4",2028,0,"SSB below Blim",0
+"Regulated F30 x 1.4",2029,0,"SSB below Blim",0
+"Regulated F30 x 0",2025,0.76,"SSB above Btarget",76
+"Regulated F30 x 0",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 0",2027,0.995,"SSB above Btarget",99.5
+"Regulated F30 x 0",2028,1,"SSB above Btarget",100
+"Regulated F30 x 0",2029,1,"SSB above Btarget",100
+"Regulated F30 x 0.2",2025,0.77,"SSB above Btarget",77
+"Regulated F30 x 0.2",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 0.2",2027,0.995,"SSB above Btarget",99.5
+"Regulated F30 x 0.2",2028,1,"SSB above Btarget",100
+"Regulated F30 x 0.2",2029,1,"SSB above Btarget",100
+"Regulated F30 x 0.4",2025,0.77,"SSB above Btarget",77
+"Regulated F30 x 0.4",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 0.4",2027,0.99,"SSB above Btarget",99
+"Regulated F30 x 0.4",2028,1,"SSB above Btarget",100
+"Regulated F30 x 0.4",2029,1,"SSB above Btarget",100
+"Regulated F30 x 0.6",2025,0.775,"SSB above Btarget",77.5
+"Regulated F30 x 0.6",2026,0.94,"SSB above Btarget",94
+"Regulated F30 x 0.6",2027,0.975,"SSB above Btarget",97.5
+"Regulated F30 x 0.6",2028,0.995,"SSB above Btarget",99.5
+"Regulated F30 x 0.6",2029,0.995,"SSB above Btarget",99.5
+"Regulated F30 x 0.8",2025,0.775,"SSB above Btarget",77.5
+"Regulated F30 x 0.8",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 0.8",2027,0.96,"SSB above Btarget",96
+"Regulated F30 x 0.8",2028,0.985,"SSB above Btarget",98.5
+"Regulated F30 x 0.8",2029,0.96,"SSB above Btarget",96
+"Regulated F30 x 1",2025,0.775,"SSB above Btarget",77.5
+"Regulated F30 x 1",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 1",2027,0.955,"SSB above Btarget",95.5
+"Regulated F30 x 1",2028,0.95,"SSB above Btarget",95
+"Regulated F30 x 1",2029,0.905,"SSB above Btarget",90.5
+"Regulated F30 x 1.2",2025,0.78,"SSB above Btarget",78
+"Regulated F30 x 1.2",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 1.2",2027,0.95,"SSB above Btarget",95
+"Regulated F30 x 1.2",2028,0.93,"SSB above Btarget",93
+"Regulated F30 x 1.2",2029,0.83,"SSB above Btarget",83
+"Regulated F30 x 1.4",2025,0.775,"SSB above Btarget",77.5
+"Regulated F30 x 1.4",2026,0.935,"SSB above Btarget",93.5
+"Regulated F30 x 1.4",2027,0.925,"SSB above Btarget",92.5
+"Regulated F30 x 1.4",2028,0.875,"SSB above Btarget",87.5
+"Regulated F30 x 1.4",2029,0.73,"SSB above Btarget",73
+"Regulated F30 x 0",2025,0,"F above selected reference",0
+"Regulated F30 x 0",2026,0,"F above selected reference",0
+"Regulated F30 x 0",2027,0,"F above selected reference",0
+"Regulated F30 x 0",2028,0,"F above selected reference",0
+"Regulated F30 x 0",2029,0,"F above selected reference",0
+"Regulated F30 x 0.2",2025,0,"F above selected reference",0
+"Regulated F30 x 0.2",2026,0,"F above selected reference",0
+"Regulated F30 x 0.2",2027,0,"F above selected reference",0
+"Regulated F30 x 0.2",2028,0,"F above selected reference",0
+"Regulated F30 x 0.2",2029,0,"F above selected reference",0
+"Regulated F30 x 0.4",2025,0,"F above selected reference",0
+"Regulated F30 x 0.4",2026,0,"F above selected reference",0
+"Regulated F30 x 0.4",2027,0,"F above selected reference",0
+"Regulated F30 x 0.4",2028,0,"F above selected reference",0
+"Regulated F30 x 0.4",2029,0,"F above selected reference",0
+"Regulated F30 x 0.6",2025,0,"F above selected reference",0
+"Regulated F30 x 0.6",2026,0,"F above selected reference",0
+"Regulated F30 x 0.6",2027,0,"F above selected reference",0
+"Regulated F30 x 0.6",2028,0,"F above selected reference",0
+"Regulated F30 x 0.6",2029,0,"F above selected reference",0
+"Regulated F30 x 0.8",2025,0,"F above selected reference",0
+"Regulated F30 x 0.8",2026,0,"F above selected reference",0
+"Regulated F30 x 0.8",2027,0,"F above selected reference",0
+"Regulated F30 x 0.8",2028,0,"F above selected reference",0
+"Regulated F30 x 0.8",2029,0,"F above selected reference",0
+"Regulated F30 x 1",2025,0,"F above selected reference",0
+"Regulated F30 x 1",2026,0.525,"F above selected reference",52.5
+"Regulated F30 x 1",2027,0.525,"F above selected reference",52.5
+"Regulated F30 x 1",2028,0.525,"F above selected reference",52.5
+"Regulated F30 x 1",2029,0.525,"F above selected reference",52.5
+"Regulated F30 x 1.2",2025,0,"F above selected reference",0
+"Regulated F30 x 1.2",2026,1,"F above selected reference",100
+"Regulated F30 x 1.2",2027,1,"F above selected reference",100
+"Regulated F30 x 1.2",2028,1,"F above selected reference",100
+"Regulated F30 x 1.2",2029,1,"F above selected reference",100
+"Regulated F30 x 1.4",2025,0,"F above selected reference",0
+"Regulated F30 x 1.4",2026,1,"F above selected reference",100
+"Regulated F30 x 1.4",2027,1,"F above selected reference",100
+"Regulated F30 x 1.4",2028,1,"F above selected reference",100
+"Regulated F30 x 1.4",2029,1,"F above selected reference",100

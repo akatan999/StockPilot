@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="720" viewBox="0 0 1400 720" role="img" aria-labelledby="title desc">
+  <title id="title">Stock Synthesis conceptual architecture</title>
+  <desc id="desc">Population dynamics generate quantities that map through observation processes to recorded data. Statistical fitting compares predictions with observations and estimates parameters. A conceptual forecast component uses model quantities and settings to project future quantities.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="#234b5d"/></marker>
+    <style>
+      .box { fill: #f4f7f8; stroke: #234b5d; stroke-width: 4; rx: 22; }
+      .forecast { fill: #f7f5ef; stroke: #8a6d3b; stroke-dasharray: 12 8; }
+      .title { font: 700 34px 'Aptos', 'Arial', sans-serif; fill: #163747; }
+      .body { font: 24px 'Aptos', 'Arial', sans-serif; fill: #223b45; }
+      .small { font: 19px 'Aptos', 'Arial', sans-serif; fill: #53666d; }
+      .line { fill: none; stroke: #234b5d; stroke-width: 5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect x="28" y="28" width="1344" height="664" rx="28" fill="#ffffff" stroke="#d5e0e3" stroke-width="3"/>
+  <rect class="box" x="90" y="210" width="470" height="205"/>
+  <text class="title" x="325" y="265" text-anchor="middle">Population sub-model</text>
+  <text class="body" x="325" y="315" text-anchor="middle">Growth · maturity · fecundity</text>
+  <text class="body" x="325" y="355" text-anchor="middle">Recruitment · movement · mortality</text>
+  <rect class="box" x="830" y="210" width="470" height="205"/>
+  <text class="title" x="1065" y="265" text-anchor="middle">Observation sub-model</text>
+  <text class="body" x="1065" y="315" text-anchor="middle">Maps population quantities to</text>
+  <text class="body" x="1065" y="355" text-anchor="middle">expected values for observations</text>
+  <path class="line" d="M565 310 H815"/>
+  <text class="small" x="690" y="285" text-anchor="middle">population predictions</text>
+  <path class="line" d="M815 390 H565"/>
+  <text class="small" x="690" y="435" text-anchor="middle">data likelihood contributions</text>
+  <rect class="box" x="400" y="490" width="600" height="145"/>
+  <text class="title" x="700" y="545" text-anchor="middle">Statistical sub-model</text>
+  <text class="body" x="700" y="590" text-anchor="middle">Fit components and parameter estimation</text>
+  <path class="line" d="M990 415 C990 465 930 475 870 490"/>
+  <path class="line" d="M410 490 C350 475 300 465 300 415"/>
+  <rect class="box forecast" x="500" y="70" width="400" height="105"/>
+  <text class="title" x="700" y="115" text-anchor="middle">Forecast sub-model</text>
+  <text class="small" x="700" y="150" text-anchor="middle">Conceptual component; not run here</text>
+  <path class="line" d="M470 210 C500 165 545 150 590 145"/>
+  <path class="line" d="M930 210 C900 165 855 150 810 145"/>
+  <text class="small" x="700" y="670" text-anchor="middle">Conceptual relationships; details and options vary among assessments and SS3 versions.</text>
+</svg>

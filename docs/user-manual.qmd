@@ -1,0 +1,224 @@
+---
+title: "StockPilot v1.0 Scientific and Operational Manual"
+author: "Prof. Massimiliano Cardinale"
+toc: true
+number-sections: true
+format:
+  html:
+    embed-resources: true
+    html-math-method: mathml
+  typst: default
+---
+
+# Quick start
+
+Copy the [editable configuration template](../config/StockPilot_user_config.R) and follow the [installation guide](installation-guide.html).
+
+```r
+stockpilot_config_file <- "path/to/StockPilot_user_config.R"
+source("path/to/StockPilot/StockPilot.R")
+```
+
+Use fresh mode for a new assessment with a compatible SS3 executable. Use saved mode and zero retrospective peels to render from a compatible fitted assessment or analytical bundle. Attach matching diagnostics and stochastic forecasts as applicable. Select presentation and report modules to render from saved results. Select forecasts only when intending new stochastic computation. The owner completed fresh Pandalus end-to-end testing and independently reproduced the Full presentation and both technical reports from the portable saved results in a newly installed R environment. See the [release acceptance report](../RELEASE_ACCEPTANCE.md).
+
+## Assessment-area map
+
+Set the exact stock code and authorised local database root. Example configuration.
+
+```r
+geography = list(stock_code = "pra.27.3a4a",
+                 database_root = "path/to/local/SS3-worldwide-database")
+```
+
+The explicit stock code selects the unique `<code>/shapefiles/<code>.zip` polygon within the local checkout. The bundled Natural Earth coastline is the default. Override its path and layer together when needed. A null stock code enables automatic lookup from local metadata. A verified map appears first in the Full presentation Data window in fresh and saved workflows. Invalid or ambiguous explicit matches fail preflight.
+
+# Introduction
+
+StockPilot connects Stock Synthesis (SS3) model outputs to a repeatable assessment review. SS3 estimates population dynamics and likelihood components. r4ss parses and visualizes SS3 outputs. ss3diags2 supplies diagnostics and stochastic sampling used by StockPilot. StockPilot resolves applicable sections, checks provenance and assembles views for assessment review.
+
+# Workflow and architecture
+
+::: {#fig-flow}
+```text
+Matched SS3 inputs and fitted outputs
+            |
+        review and parse  <--- compatible saved peels and diagnostics
+            |
+   analytical bundle and saved add-ons
+            |
+       shared linear source
+            |
+ Full / Standard / Custom hierarchical HTML
+```
+Saved-output path through StockPilot
+:::
+
+Set `stockpilot_config_file` and source `StockPilot.R` in RStudio. See @fig-flow. Review creates a bundle. Optional modules select process error, reference points, fishing impact and forecasts. Presentation and report modules consume saved bundles and compatible add-ons. The hierarchical PowerShell renderer assembles the Quarto output and checks the slide manifest.
+
+# Prepare an assessment
+
+Keep `starter.ss` with its named data and control files and the applicable forecast file. Saved review uses `Report.sso` and associated outputs from the same fit. Retain fitted parameters, covariance, Hessian, standard deviation files and `Forecast-report.sso` when available. They support additional outputs and may be required for forecast execution. Inspect native year, area, season, sex, morph and fleet fields. Model dimension support is feature-specific. Map lookup requires a verified stock-area registry or supplied verified asset. A species distribution is unsuitable for an assessment-area map.
+
+# Configure and execute
+
+| Setting | Default or allowed input | Effect |
+|---|---|---|
+| `modules` | `review`; also `process_error`, `reference_points`, `fishing_impact`, `forecasts`, `presentation`, `report` | Named module selection |
+| `mode` | `fresh` or `saved` | Estimation or saved-output workflow |
+| `bundle_file` | Omitted for `review`; path to saved RDS for presentation-only | Reuses saved numerical data |
+| `diagnostic_output_dir` | Optional saved directory | Discovers saved diagnostic assets |
+| `force` | FALSE | Requests refresh where supported |
+| `config$presentation$content_mode` | full, standard, custom | Hierarchical slide selection |
+| `config$presentation_cache` | Enabled for hierarchical outputs unless FALSE | Presentation reuse |
+| `config$forecast_output_dir` | Optional compatible saved directory | Reuses forecasts in reporting |
+| `config$geography` | Local database root, coastline file and layer | Resolves the verified stock-area polygon for fresh and saved outputs |
+| `config$geography$stock_code` | `NULL` or an exact database stock code | Selects the stock's polygon archive directly when set |
+| `config$life_history$classification_override` | short_lived or long_lived | Overrides operational retrospective class |
+
+See `configuration-defaults.csv` for the generated shared defaults and `configuration-sources.csv` for code-level options. The dispatcher does not invoke base estimation or retrospective execution. Lower-level execution settings appearing in the configuration object are not substitutes for modules in this entry point. Forecast execution is separately selected through `forecasts`; presentation-only never selects it. Use private isolated copies and exact fitted provenance for any execution.
+
+## Editable configuration and switch reference
+
+Start from [the commented standard configuration](../config/StockPilot_user_config.R). Edit the stock name, compatible executable and input and output paths, then save the file. Set `stockpilot_config_file` to the edited file and source the installed master launcher.
+
+| Sections in the configuration | What to set |
+|---|---|
+| 1–4. Stock, paths and execution | Use `fresh` with the original named SS3 inputs and a new output directory. With `saved`, use the matching fitted assessment and attach its analytical bundle and saved diagnostics. Select only reporting modules to avoid new calculations. |
+| 5–6. Retrospectives and modules | The defaults are five peels and one worker. Zero peels skips retrospective execution and is required in saved mode. Keep `review` for fresh jobs. Choose the optional calculation and reporting modules by name. |
+| 7–8. Geography and regulated benchmarks | Enter the exact stock code for direct polygon selection, or `NULL` for automatic identification. The regulated reference module defaults to 5 biological years, 15 recruitment years, 3 terminal B0 years and a fraction of 0.30. It uses the lognormal bias-corrected mean. |
+| 9–11. Forecasts | Choose native or experimental reference denominators, separate biomass risk thresholds, horizon including the bridge, scenario multipliers, draw count and seed. Set `zero_F_epsilon` to control the absolute apical F used for the nominal multiplier-zero scenario. The current native sampler shares the seed across scenarios. Covariance workers are capped by the number of pending runs. Bridge catch and later fleet apical F shares are independent settings. |
+| 12–13. Reporting | Full is the default modular view, Standard uses the catalogue, and Custom uses requested selectors and their dependencies. The technical report defaults to HTML and editable Word. Quarto must be available for reporting. |
+
+# Population biology
+
+Figures select saved SS3 outputs and native plotters by applicability. Inspect growth, natural mortality, length and weight-at-age, length-weight, maturity, fecundity, spawning output, abundance-at-age and length, ageing error and stock–recruitment series where supported. Sex-transition outputs are conditional on model configuration. Fixed biological schedules do not imply time-varying biology merely because a derived schedule has repeated annual rows. Standard display units are cm, kg and tonnes, with recruitment in thousands of individuals where applicable. Native numbers and spawning output remain distinct.
+
+# Model fits and selectivity
+
+Catch-fit plots compare compatible observed and predicted catch units. Retain observation–prediction identity in spatial and seasonal index fits. Read conditional age-at-length separately from marginal age composition. Selectivity schedules are grouped by informative fleet, sex, morph, season and time block. Duplicate constant curves are consolidated. Native diagnostic tables summarize likelihood, parameter uncertainty and correlations where supported. A summary-only composition plot cannot be read as reconstructed fit.
+
+# Historical trajectories
+
+The Results window may show SSB, total biomass, fishing mortality, recruitment, catch and saved uncertainty. Fishing impact compares modelled biomass with the supported historical no-fishing counterfactual. Historical recruitment and biological schedules follow the native method. It differs from conventional depletion or a regulated productivity trajectory. SS3 reported F can differ from apical F. Under option 5, use the saved configured age range and reported scale. Verify consistency across historical, reference and projected F.
+
+# Diagnostics
+
+| Diagnostic | Reading the output |
+|---|---|
+| Convergence and Hessian | Read objective function, gradient, bounds and covariance status together. A reported value alone is not evidence that uncertainty is valid. |
+| OSA and Anderson–Darling | Compare one-step-ahead residuals and distributional screens for applicable composition types. Preserve failed tests and missing values as separate states. |
+| Runs tests | Use the saved residual ordering and native sequence test for serial pattern. Read the runs result and associated figure together. |
+| Retrospectives | Compare the matched peel and full estimate at each peel's terminal year. Use the corresponding valid peel reference for relative quantities. |
+| Hindcast and MASE | Compare held-out prediction errors relative to the package's baseline error. Read adjusted MASE from the reported diagnostic result. Availability depends on fitted observation type and saved inputs. |
+| Recruitment/process error | Screen fitted deviations and relevant productivity series. Treat related series as dependent evidence. |
+
+For a quantity $X$, retrospective rho summarizes fractions $\frac{X_{peel,t}-X_{full,t}}{X_{full,t}}$ across usable peels. The operational longevity proxy is accumulator age from `#_Nages` (`accuage`), not the count of bins. Up to age 6 uses −0.22 to 0.30; older uses −0.15 to 0.20. Analyst overrides are recorded. Invalid peel denominators make the corresponding relative metric unavailable. Scorecard PASS percentage is $100\,n_{PASS}/(n_{PASS}+n_{FAIL})$ for the applicable scored rows. OSA tests shown separately should not be inferred from that percentage. Source definitions and changes belong in configuration and diagnostic output.
+
+| Default screening setting | Applied rule |
+|---|---|
+| Index runs p-value 0.05 | Scores PASS at or above 0.05 |
+| Adjusted MASE 1 | Scores PASS below 1. The baseline floor is 0.1. |
+| Mohn rho and forecast rho | Available values pass within the selected inclusive bounds. |
+| OSA alpha 0.05 | Report Anderson–Darling against configured alpha separately. Review defaults are 999 simulations and seed 1. |
+
+# Reference points and stock status
+
+Virgin B0 is the native initial unfished reference. Equilibrium unfished quantities follow the saved SS3 equilibrium definition. Native Dynamic B0 follows saved annual no-fishing spawning output. Compare units and timing before using any ratio. Experimental Regulated Dynamic B0 uses the validated no-fishing counterfactual with regulated productivity inputs; it is conditional on reproducing native dynamics. Historical matched constant F targets the regulated biomass fraction, nominally 30%. An invalid reference or unsupported counterfactual can prevent matching. Native MSY and assessment-target reference points retain their separate definitions.
+
+The v1.0 seasonal regulated calculation requires one settlement area per morph and verified absence of movement. It does not reconstruct recruitment of the same morph into multiple areas or subsequent transitions between sexes. In this configuration, as in Pandalus `pra.27.3a4a`, StockPilot reports regulated Dynamic B0 and matched F30 as unavailable for an unsupported model configuration. Native Dynamic B0, native reference points and applicable fishing-impact analyses remain available separately.
+
+**v1.1 development.** Investigate native SS3 replay as the first option for regulated calculations with spatial recruitment allocation, multiple settlement areas, seasonal dynamics, sex transition and movement. An independent population reconstruction would require validation against native unfished numbers-at-age and spawning biomass by area before producing regulated values.
+
+# Recruitment and productivity regimes
+
+Read fitted recruitment deviations and log productivity multipliers on their original scale for screening. STARS and the AR(1) null screen have distinct meanings. Standard configured settings are five biological years where applicable, fifteen recruitment years, three terminal B0 years, five years minimum persistence, STARS cut-off ten and significance 0.10. A flagged regime yields a recommendation. Applied years and changes require analyst approval. Read actual calendar years in saved artifacts and confirm the recruitment timing offset for the specific model.
+
+# Short-term stochastic forecasts
+
+The standard design uses a terminal assessment year, an intermediate fixed-catch year, then two F-controlled forecast years. The usual catch assumption carries forward terminal catch and fleet allocation follows the resolved terminal pattern. Validate catch, fleet shares and achieved reported F. The standard grid is 0 through 1.4 times the selected F reference by increments of 0.2. The approved setup uses 1,000 draws and common random numbers. Read the saved configuration for the actual years, reference points, seed, catch and allocations.
+
+Set these options in `stockpilot_config$forecast_options` when selecting the `"forecasts"` module.
+
+| Option | Current behaviour |
+|---|---|
+| `forecast_workers` | Positive integer, default 2. A batch of uncached SS3 covariance scenarios uses up to this many PSOCK workers in separate scenario directories. Deterministic point runs are sequential. Verify the execution row in `forecast-component-timing.csv` and observe concurrent SS3 processes during an uncached batch. Cached scenarios may require fewer workers. |
+| `stochastic_simulations`, `stochastic_seed` | Default 1,000 draws per scenario and seed 20261211. The native sampler applies the same seed across scenarios. The worker setting controls SS3 covariance runs. |
+| `forecast_horizon` | Total projected calendar years including the fixed-catch bridge. Default 3. The native input uses at least the fitted horizon. A longer request must preserve the fitted parameters and reproduce the requested years and covariance. If identifiable forecast recruitment parameters are present, newly added years follow the verified conditional continuation of the fitted autocorrelation. Existing recruitment deviations and other fitted entries are preserved. |
+| `reference_point_basis`, `ssb_reference_point_basis` | Both accept `"MSY"`, `"TARGET"` or `"SPR"` if present in the fit. Select `"REGULATED_F30"` for F and `"REGULATED_B30"` for SSB with the saved, compatible regulated-reference artifact. The apical F30 value determines native inputs; the matching reported F30 and B30 values are the denominators of the forecast ratios. |
+| `biomass_threshold_basis` | Selects risk thresholds separately from the SSB denominator. `"regulated_dynamic_B0"` requires a validated regulated-reference artifact and applies the configured fractions to that saved benchmark. |
+| `intermediate_catch_tonnes` | `NULL` carries forward terminal catch. A nonnegative total in tonnes is split using saved terminal fleet and seasonal catch proportions. The override requires biomass catches on the native tonne scale. It changes only the basis-2 bridge rows. The CSV audit separates the requested total from the realised SS3 catch. |
+| `forecast_fleet_F_shares` | `NULL` retains terminal apical F shares. A named numeric vector supplies annual apical F shares for the F-controlled years. Use the SS3 fishing fleet IDs, include every represented fishing fleet, and sum to one. Within each fleet the terminal seasonal F pattern is preserved. This setting leaves the bridge's catch shares unchanged. |
+
+Regulated Dynamic B0 is a risk-threshold basis. Regulated B30 from the same artifact is the selected biomass denominator for Kobe ratios. Experimental regulated F30 and B30 are fixed across stochastic draws. Their estimation uncertainty is not propagated, while the existing joint sampler still propagates uncertainty in the simulated stock quantities.
+
+Point and covariance replays use the same basis-99 fleet–season controls. For continuous F (method 4), SS3 applies season duration internally. Methods 2 and 3 use season-long F inputs. The requested apical multiplier defines the scenario. The achieved annual reported F describes the resulting assessment-scale quantity, which can differ from the equilibrium reference times that multiplier.
+
+The native ss3diags2 joint multivariate lognormal sampler propagates uncertainty in available estimated and derived quantities. It does not add independent future recruitment innovations or implementation error. Fixed catch in a scenario-year supplies no catch prediction interval. Preserve convergence, covariance and sampler adjustment warnings. These affect interpretation even when a result renders.
+
+Default risk limits are 0.15 and 0.30 of the configured equilibrium B0 basis. Event fractions from valid paired draws estimate $P(SSB < B_{lim})$, $P(SSB > B_{target})$ and $P(F > F_{ref})$. These configured fractions are illustrative defaults. They are not official stock-specific management thresholds. Keep the risk thresholds distinct from the Kobe biomass reference. Kobe uses same-iteration SSB and reported F for the scenario and calendar year. Use paired reference draws when valid and the documented fixed fallback otherwise. The 50%, 80% and 95% joint contours and quadrant probabilities use the same normalized draws. Check the denominator identities and paired draw counts in the export. CBH and Pandalus include the saved forecast draws, scenario tables and reporting metadata. The compact settings file is for display only.
+
+### Nominal zero management forecast
+
+When the scenario grid includes 0, StockPilot defaults to `zero_F_epsilon = 0.001`. This is the absolute native apical fishing mortality target for each F-controlled year after the intermediate catch year. StockPilot distributes the target once across the configured fleet–season shares and uses the native duration convention for the fitted SS3 F method. The default scenario is labelled “Negligible fishing (F = 0.001)”. Catch, spawning biomass, realized reported F and risk come from the forecast and may differ from the exact-zero results. Set a finite positive value to choose another negligible-F target, or set `zero_F_epsilon = 0` to explicitly request “Exact zero (F = 0)”. Unfished biological reference-point calculations continue to use exact zero. Both point and covariance stages use identical forecast management inputs.
+
+# Reports and presentations
+
+Full retains all applicable slides. Standard selects the working-group view through the catalogue. Custom adds topics, families, exact slide IDs, fleets or areas and supports exclusions. The approved diagnostic preset remains separate. Click topic controls and slide links, use browser full-screen or Reveal arrow keys, and scroll internally where a table has a fixed view. Confirm visibility, captions, maps and branding in the rendered document.
+
+After running Workflow B, reuse its bundle in the same R session.
+
+```r
+stockpilot_modules <- "presentation"
+bundle_file <- "outputs/review/assessment-review-data.rds"
+output_dir <- "outputs/deck"
+stockpilot_config <- list(presentation = list(
+  content_mode = "full", presentation_mode = "extended",
+  hierarchical_output_path = file.path(output_dir, "Full.html")))
+source("config/run-saved.R")
+```
+
+Attach the compatible saved stochastic forecast directory when available. Choose Full, Standard or Custom in the master configuration and give each rendering a separate output directory. Low-level assembly from an existing intermediate linear source is for advanced maintenance only.
+
+Standard uses the rows marked by `standard_default` in the slide catalogue. Custom supports `topics`, `families`, `slide_ids`, `fleets` and `areas`, plus `exclude_topics`, `exclude_families`, `exclude_slide_ids`, `exclude_fleets` and `exclude_areas`. Topic selectors match the source slide section labels before the builder groups slides into windows. For biology use the catalogue families `population-biology`, `population-structure` and `empirical-biology`. For diagnostics use source sections such as `Diagnostics`, `Residuals` and `Retrospectives`. Use `Forecasts` for forecast sections and exact slide IDs for individual slides. Fleet and area selectors match text in slide titles or IDs. Review `presentation-mode-selection.csv` for the inclusion reason, including required title, assessment identity and catalogue dependencies. Verify the assembled deck against `hierarchical-slide-inventory.csv` and `slide-manifest-check.csv`.
+
+Set `stockpilot_config$report$formats` to `"html"`, `"docx"` or both when selecting reports. Complete architecture and branding require the authorized assets. See the [presentation mode reference](../ss3-wise/docs/presentation-modes.md).
+
+# Outputs and reproducibility
+
+| Output | Use |
+|---|---|
+| `assessment-review-data.rds` | Parsed model and analytical results |
+| `stockpilot-execution-log.csv` | Component status and timing |
+| `hierarchical-slide-inventory.csv` | Slide IDs, order and content |
+| `slide-manifest-check.csv` | Applicability and completeness |
+| `presentation-mode-selection.csv` | Selected and excluded slides |
+| `forecast_kobe_quadrant_probabilities.csv` | Quadrants and reference convention |
+| `working-group-stochastic-scenario-table.csv` | Scenario summary |
+| `distribution-map-availability.csv` | Stock-area matching and source |
+| `reference-point-content.rds` | Presentation-ready reference quantities |
+
+Keep exact source hashes, configuration, executable and package versions and logs. A cache is valid only for matching inputs and settings. Keep reproducible render caches separate from immutable assessment and forecast results. Archive directories before relocating them; validate paths upon reuse.
+
+# Worked examples
+
+Use the saved-results guides for [CBH](../examples/CBH/README.md), [Pandalus](../examples/Pandalus/README.md) and [YFT](../examples/YFT/README.md). Begin with the saved review. Inspect CBH recruitment trajectories and scored retrospective quantities. Pandalus is the two-area example and models male-to-female age-specific sex transition. Use Yellowfin for seasonal and fleet-specific fits. The registered Yellowfin configuration has four seasons, 19 fleets including surveys, and one model area. Reconcile native totals only for quantities that are additive. The guides list the included components and gaps.
+
+# Troubleshooting
+
+Retain warnings exactly as produced. If the fit covariance is unusable, verify the fit and native uncertainty outputs before considering covariance-based forecasts. A cache mismatch calls for verifying model identity and inputs. A missing component can be inapplicable, unavailable, unscored or failed. Check the appropriate manifest and source before rendering again. On a render failure check the Quarto path, library, output path budget and optional assets.
+
+# Scientific limits
+
+Area-specific status does not follow from aggregate reference points. Experimental reference methods require structural and numerical validation for a model. Forecast scenarios do not constitute advice. Future software and cross-platform coverage remain subject to testing. See [rights and attribution](../ASSET_RIGHTS.md) for the release notices and external assessment-data requirements.
+
+# References and attribution
+
+- Methot, R. D., Jr. and Wetzel, C. R. (2013). Stock Synthesis. *Fisheries Research*, 142, 86–99. [Article DOI](https://doi.org/10.1016/j.fishres.2012.10.012).
+- Methot, R. D., Jr., Wetzel, C. R., Taylor, I. G. and Doering, K. (2020). *Stock Synthesis User Manual*, v3.30.15. [NOAA manual](https://doi.org/10.25923/5wpn-qt71).
+- Hyndman, R. J. and Koehler, A. B. (2006). Another look at measures of forecast accuracy. *International Journal of Forecasting*, 22(4), 679–688. [Article DOI](https://doi.org/10.1016/j.ijforecast.2006.03.001).
+- Mohn, R. (1999). The retrospective problem in sequential population analysis. *ICES Journal of Marine Science*, 56(4), 473–488. [Article DOI](https://doi.org/10.1006/jmsc.1999.0481).
+- Carvalho, F., Winker, H., Courtney, D., et al. (2021). A cookbook for using model diagnostics in integrated stock assessments. *Fisheries Research*, 240, 105959. [Article](https://www.sciencedirect.com/science/article/pii/S0165783621000874).
+- Package methods and attribution are documented in the [r4ss reference](https://r4ss.github.io/r4ss/) and pinned [ss3diags2 source](https://github.com/Henning-Winker/ss3diags2). See also the [ss3diags diagnostics reference](https://nmfs-ost.github.io/ss3diags/).
+- The detailed methodology notes are under `ss3-wise/docs/`. See the repository's `CITATION.cff`, `ASSET_RIGHTS.md` and package manifest for citation and licensing status.
+
+SSB denotes spawning stock biomass, F fishing mortality, OSA one-step-ahead, MASE mean absolute scaled error, MVLN multivariate lognormal and MSY maximum sustainable yield.

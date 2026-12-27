@@ -1,0 +1,6 @@
+"statistic","value","note"
+"acf1 (raw)",0.373381800102946,"> 0: persistent"
+"acf1 (regime means removed)",0.373381800102946,"drops to ~0: step changes explain the persistence"
+"slope on lagged log state (DF-corrected)",0.219645801649626,"< 0: compensation; share of random-walk slopes <= observed: 1.00"
+"SD ratio last / first regime (>= 3 years)",NA,"far from 1: change in variability"
+"number of STARS shifts",0,"P(AR(1) null >= this many) = 0.97"

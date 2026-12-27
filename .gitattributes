@@ -1,0 +1,6 @@
+*.pdf binary
+*.rds binary
+*.png binary
+*.PNG binary
+*.gif binary
+examples/validated-results/portable/** -text

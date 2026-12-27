@@ -1,0 +1,277 @@
+---
+title: "SS3 Assessment Report"
+date: today
+lang: en
+params:
+  data_file: null
+  assessment_label: null
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    embed-resources: true
+    fig-width: 6.69
+    fig-height: 4.5
+    tbl-cap-location: top
+  docx:
+    toc: true
+    number-sections: true
+    reference-doc: reference.docx
+    fig-width: 6.69
+    fig-height: 4.5
+    tbl-cap-location: top
+execute:
+  echo: false
+  warning: false
+  message: false
+  error: false
+---
+
+```{r setup}
+#| include: false
+x <- readRDS(params$data_file)
+assessment_label <- if (is.null(params$assessment_label) || !nzchar(params$assessment_label)) x$assessment_id else params$assessment_label
+parsed <- x$saved$parsed
+d <- x$diagnostics
+source(file.path("..", "workflows", "R", "plotting.R"))
+index_fit <- if (!is.null(parsed)) ss3_plot_index_fit(parsed) else list(plot=NULL, package=NA_character_, reason="No saved parsed output")
+human_names <- c(status="Saved-output reader status", ss3_version="Stock Synthesis version", data_file="Data file", control_file="Control file", start_year="First model year", end_year="Last model year", seasons="Seasons", sexes="Sexes", age_bins="Age bins", areas="Areas", fleets="Fleets", catch_rows="Catch observations", index_rows="Abundance-index observations", age_composition_rows="Age-composition rows", length_composition_rows="Length-composition rows", input_names_match_report="Input names match saved report", starter_version="Starter-file version header", report_version="Saved-report version")
+key_value <- function(row, fields) {
+  fields <- intersect(fields, names(row))
+  vals <- vapply(fields, function(nm) { z <- row[[nm]][1L]; if (!length(z) || is.na(z)) "Not recorded" else as.character(z) }, character(1))
+  data.frame(Item=unname(human_names[fields]), Value=unname(vals), stringsAsFactors=FALSE)
+}
+table_view <- function(z, caption, digits=5, headers=NULL) {
+  if (is.null(z) || !NROW(z)) return(knitr::asis_output("No saved rows are available for this item."))
+  z <- as.data.frame(z)
+  if (!is.null(headers)) names(z) <- headers
+  knitr::kable(z, digits=digits, caption=caption, format="pipe", row.names=FALSE)
+}
+show_plot <- function(p) { if (inherits(p,"ggplot")) print(p) else grid::grid.draw(p); invisible(NULL) }
+coverage <- x$input_coverage
+config_fields <- c("start_year","end_year","seasons","sexes","age_bins","areas","fleets")
+availability_fields <- c("catch_rows","index_rows","age_composition_rows","length_composition_rows")
+inventory_summary <- if (nrow(x$inventory)) as.data.frame(table(x$inventory$role)) else data.frame()
+if (nrow(inventory_summary)) names(inventory_summary) <- c("File category","Files")
+latest_trajectory <- if (nrow(x$trajectories)) {
+  z <- x$trajectories[order(x$trajectories$quantity,-x$trajectories$year),,drop=FALSE]
+  z[!duplicated(z$quantity),c("quantity","year","value","unit"),drop=FALSE]
+} else data.frame()
+if (nrow(latest_trajectory)) {
+  qnames <- c(spawning_biomass="Spawning biomass", recruitment="Recruitment", catch="Catch", fishing_mortality="Aggregate fishing mortality")
+  latest_trajectory$quantity <- unname(qnames[latest_trajectory$quantity])
+  latest_trajectory$unit[is.na(latest_trajectory$unit) | latest_trajectory$unit==""] <- "Not recorded"
+  latest_trajectory$unit[latest_trajectory$unit=="NA"] <- "Not recorded"
+  names(latest_trajectory) <- c("Quantity","Latest year","Saved value","Unit code")
+}
+status_labels <- c(index_residuals="Index residuals", age_residuals="Age-composition residuals", pearson_age="Pearson age residuals", osa_age="OSA age residuals", osa_test="OSA Anderson–Darling test", osa_length="OSA length residuals", osa_test_length="Length OSA Anderson–Darling test", runs_index="Index runs test", runs_age="Age-composition runs test", retrospective="Retrospective outputs", mohn="Mohn's rho", population_trajectories="Population trajectories", `hindcast cpue`="Abundance-index hindcast", `hindcast age`="Age-composition hindcast", `hindcast len`="Length-composition hindcast")
+status_table <- x$diagnostic_status[,c("diagnostic","status"),drop=FALSE]
+status_table$diagnostic <- unname(status_labels[status_table$diagnostic])
+names(status_table) <- c("Diagnostic component","Availability")
+status_summary <- as.data.frame(table(status_table$Availability),stringsAsFactors=FALSE)
+names(status_summary) <- c("Availability","Components")
+scorecard <- x$scorecard
+if (nrow(scorecard)) { scorecard <- scorecard[,c("diagnostic","value","threshold","status"),drop=FALSE]; names(scorecard) <- c("Screening diagnostic","Saved value","Screening threshold","Screening status") }
+osa_rows <- list()
+for (quantity in c("age","length")) {
+  result <- d[[if (quantity=="age") "osa_test" else "osa_test_length"]]
+  if (!is.null(result) && identical(result$status,"available")) { z <- as.data.frame(result$value); z$Composition <- quantity; osa_rows[[length(osa_rows)+1L]] <- z }
+}
+osa_table <- if (length(osa_rows)) do.call(rbind,osa_rows) else NULL
+if (!is.null(osa_table)) {
+  osa_table <- osa_table[,intersect(c("Composition","panel","N","AD","p","result"),names(osa_table)),drop=FALSE]
+  names(osa_table) <- c("Composition","Panel","Sample size","AD statistic","p-value","Screening result")[seq_len(ncol(osa_table))]
+}
+mohn_table <- if (!is.null(d$mohn) && identical(d$mohn$status,"available")) as.data.frame(d$mohn$value) else NULL
+hindcast_rows <- lapply(names(d$hindcast),function(q) { r<-d$hindcast[[q]]; if(is.null(r)||!identical(r$status,"available")||is.null(r$value$mase)) return(NULL); z<-as.data.frame(r$value$mase); z$quantity<-q; z })
+hindcast_table <- if (length(Filter(Negate(is.null),hindcast_rows))) do.call(rbind,Filter(Negate(is.null),hindcast_rows)) else NULL
+if (!is.null(hindcast_table)) {
+  keep_mase <- intersect(c("quantity","MASE","MASE.adj","n.eval"),names(hindcast_table))
+  hindcast_table <- hindcast_table[,keep_mase,drop=FALSE]
+  readable <- c(quantity="Quantity",MASE="Ordinary MASE",MASE.adj="Adjusted MASE",n.eval="Evaluation count")
+  names(hindcast_table) <- unname(readable[names(hindcast_table)])
+}
+retrospective_inventory <- x$model_set$retrospective_inventory
+if (is.data.frame(retrospective_inventory) && nrow(retrospective_inventory)) {
+  keep <- intersect(c("peel","observed_retro_year","status"),names(retrospective_inventory))
+  retrospective_inventory <- retrospective_inventory[,keep,drop=FALSE]
+  names(retrospective_inventory) <- c("Peel year","Observed retrospective year","Saved-output status")[seq_len(ncol(retrospective_inventory))]
+}
+software <- x$software[,intersect(c("package","version","remote_repo","remote_sha"),names(x$software)),drop=FALSE]
+if (nrow(software)) {
+  provenance <- ifelse(is.na(software$remote_repo) | software$remote_repo=="", "Recorded package build", paste(software$remote_repo,software$remote_sha))
+  software <- data.frame(software=software$package,version=software$version,provenance=provenance,stringsAsFactors=FALSE)
+  names(software) <- c("Software or package","Version","Recorded provenance")
+}
+integrity_counts <- if (nrow(x$source_integrity)) as.data.frame(table(x$source_integrity$status)) else data.frame()
+if (nrow(integrity_counts)) names(integrity_counts) <- c("Hash-check result","Files")
+warning_count <- nrow(x$warnings)
+parameter_count <- if (!is.null(parsed$estimated_non_dev_parameters)) nrow(parsed$estimated_non_dev_parameters) else NA_integer_
+```
+
+# `r assessment_label`
+
+This concise document summarizes a saved Stock Synthesis assessment processed by the validated `ss3-wise` workflow. It reports saved numerical results and technical availability only. It does not evaluate assessment quality, interpret stock status, or provide advice. The source assessment was not executed during report generation.
+
+## Identification and configuration
+
+**Assessment:** `r assessment_label` (`r x$assessment_id`)  
+**Saved-output status:** `r x$read_status`  
+**Stock Synthesis version:** `r if (nrow(x$model_set$metadata)) x$model_set$metadata$ss3_version[[1]] else "Not recorded"`
+
+```{r}
+#| label: tbl-assessment-identity
+table_view(key_value(x$model_set$metadata,c("status","ss3_version","data_file","control_file","start_year","end_year")),"Assessment identity and saved report metadata")
+```
+
+```{r}
+#| label: tbl-model-configuration
+table_view(key_value(coverage,config_fields),"Model structure recorded in input coverage")
+```
+
+```{r}
+#| label: tbl-data-coverage
+table_view(key_value(coverage,availability_fields),"Available observation rows recorded in the saved bundle")
+```
+
+Input file names and configuration are reported as recorded. Undocumented biological assumptions remain unspecified. `r if (nzchar(x$read_reason)) paste("Reader note:",x$read_reason) else "No reader limitation was recorded."`
+
+## Model fit and data coverage
+
+```{r}
+#| label: tbl-file-inventory-summary
+table_view(inventory_summary,"Saved source files by broad category")
+```
+
+```{r}
+#| label: fig-index-fit
+#| fig-cap: "Native package plot of saved observed and expected abundance-index values; only saved observation rows are used."
+if (is.null(parsed) || !is.data.frame(parsed$cpue) || !nrow(parsed$cpue)) cat("No saved abundance-index fit rows are available.") else if (index_fit$package=="ss3diags2") show_plot(index_fit$plot) else tryCatch(r4ss::SSplotIndices(parsed,subplots=2:3,plot=TRUE,print=FALSE,plotdir=tempdir(),verbose=FALSE),error=function(e) cat("The saved abundance-index fit could not be displayed from this bundle."))
+```
+`r ss3_saved_index_coverage_note(parsed,index_fit)`
+
+`r if (!is.null(parsed$agedbase) && nrow(parsed$agedbase)) "Age-composition observations are available; the native ss3diags2 observed and expected comparison is shown below where supported." else "Age-composition observations are unavailable in this saved bundle."`
+
+```{r}
+#| label: fig-age-composition-fit
+#| fig-cap: "Native ss3diags2 age-composition comparison from saved observed and expected values."
+#| fig-height: 5
+if (!is.null(parsed$agedbase) && nrow(parsed$agedbase)) { result<-ss3_plot_age_composition_fit(parsed); if(result$package=="ss3diags2") show_plot(result$plot) else tryCatch(r4ss::SSplotComps(parsed,kind="AGE",subplots=24,fleets=sort(unique(as.integer(as.character(parsed$agedbase$Fleet)))),plot=TRUE,print=FALSE,verbose=FALSE,mainTitle=TRUE),error=function(e) cat("The native age-composition summary could not be generated from this saved bundle.")) } else cat("No age-composition observations are available.")
+```
+
+`r if (!is.null(parsed$lendbase) && nrow(parsed$lendbase)) "Length-composition observations are available; the native ss3diags2 observed and expected comparison is shown below where supported." else "Length-composition observations are unavailable in this saved bundle."`
+
+```{r}
+#| label: fig-length-composition-fit
+#| fig-cap: "Native ss3diags2 length-composition comparison from saved observed and expected values."
+#| fig-height: 5
+if (!is.null(parsed$lendbase) && nrow(parsed$lendbase)) { obs<-tryCatch(ss3diags2::ss3_lencomp(parsed),error=function(e) NULL); fit<-tryCatch(ss3diags2::ss3_lencomp(parsed,what="exp"),error=function(e) NULL); plot<-if(!is.null(obs)&&!is.null(fit)) tryCatch(ss3diags2::ss3plot_comps(obs,fit=fit),error=function(e) NULL) else NULL; if(!is.null(plot)) show_plot(plot) else tryCatch(r4ss::SSplotComps(parsed,kind="LEN",subplots=24,fleets=sort(unique(as.integer(as.character(parsed$lendbase$Fleet)))),plot=TRUE,print=FALSE,verbose=FALSE,mainTitle=TRUE),error=function(e) cat("The native length-composition summary could not be generated from this saved bundle.")) } else cat("No length-composition observations are available.")
+```
+
+## Convergence and saved warnings
+
+Saved optimizer and report values are presented without an automatic scientific pass/fail decision. All warning text remains in the technical archive; this summary records its presence.
+
+```{r}
+#| label: tbl-convergence-values
+if (nrow(x$convergence)) { conv<-x$convergence[,c("metric","report_text_value","r4ss_parsed_value"),drop=FALSE]; conv$metric<-gsub("_"," ",conv$metric); names(conv)<-c("Saved convergence item","Report value","Parsed value"); table_view(conv,"Convergence values saved by the assessment") } else cat("No saved convergence values are available.")
+```
+
+```{r}
+cat("\n",warning_count," saved warning or note records are retained in the technical archive.\n",sep="")
+```
+
+## Population trajectories
+
+```{r}
+#| label: fig-population-trajectories
+#| fig-cap: "Saved spawning biomass, recruitment, catch and aggregate fishing-mortality trajectories. Native ss3diags2 plots show uncertainty intervals where supported by saved outputs."
+#| fig-height: 7
+if (!is.null(parsed) && nrow(x$trajectories)) tryCatch({ stock<-ss3diags2::ss3stk(parsed,output="mle"); plots<-lapply(c("SSB","Rec","Catch","F"),function(type) ss3diags2::ss3plot_trj(stock,type=type,refpts=FALSE,ci=TRUE,text=TRUE)); grid::grid.draw(gridExtra::arrangeGrob(grobs=plots,ncol=2L)) },error=function(e) cat("A trajectory panel could not be displayed from this saved bundle.")) else cat("No saved population trajectory series are available.")
+```
+
+```{r}
+#| label: tbl-latest-values
+table_view(latest_trajectory,"Latest saved value for each extracted population quantity")
+```
+
+## Residual and numerical diagnostics
+
+Availability is stated separately from calculation errors. A missing component is not a failed diagnostic. Screening results are summaries, not acceptance decisions.
+
+```{r}
+#| label: tbl-diagnostic-availability
+table_view(status_summary,"Diagnostic components by availability status")
+```
+
+```{r}
+#| label: tbl-diagnostic-scorecard
+table_view(scorecard,"Available screening values and configured thresholds")
+```
+
+```{r}
+#| label: tbl-osa-results
+if (!is.null(osa_table)) table_view(osa_table,"OSA Anderson–Darling results, independently of the scorecard") else cat("OSA Anderson–Darling results are unavailable in this saved bundle.")
+```
+
+```{r}
+#| label: fig-residual-panels
+#| fig-cap: "Available saved residual displays: index residuals, index runs, Pearson age residuals and OSA composition residuals."
+#| fig-height: 6
+resid_plots<-list()
+if(is.list(d$index_residuals)&&identical(d$index_residuals$status,"available")) { resid_plots[["Index residuals"]]<-ss3_plot_index_residuals(d$index_residuals$value); resid_plots[["Index runs"]]<-tryCatch(ss3diags2::ss3plot_runs(d$index_residuals$value),error=function(e) NULL) }
+if(is.list(d$pearson_age)&&identical(d$pearson_age$status,"available")) resid_plots[["Pearson age residuals"]]<-tryCatch(ss3diags2::ss3plot_resid(d$pearson_age$value,type="bubble"),error=function(e) NULL)
+if(is.list(d$osa_age)&&identical(d$osa_age$status,"available")) resid_plots[["OSA age residuals"]]<-tryCatch(ss3diags2::ss3plot_resid(d$osa_age$value,type="qq"),error=function(e) NULL)
+resid_plots<-Filter(Negate(is.null),resid_plots)
+if(length(resid_plots)) for(p in resid_plots) show_plot(p) else cat("No saved residual panels are available for display.")
+```
+
+## Retrospective and hindcast summaries
+
+```{r}
+#| label: tbl-retrospective-inventory
+if(is.data.frame(retrospective_inventory)&&nrow(retrospective_inventory)) table_view(retrospective_inventory,"Validated saved retrospective outputs") else cat("No validated retrospective outputs are available in this bundle.")
+```
+
+```{r}
+#| label: fig-retrospective
+#| fig-cap: "Saved retrospective spawning-biomass and aggregate fishing-mortality trajectories."
+if(!is.null(d$retrospective)&&identical(d$retrospective$status,"available")) {
+  source(file.path("..", "workflows", "R", "retrospective_plot.R"))
+  tryCatch(print(ss3_plot_saved_retrospective(d)),error=function(e) cat("Saved retrospective trajectories could not be plotted from this bundle."))
+} else cat("Retrospective trajectory panels are unavailable.")
+```
+
+```{r}
+#| label: tbl-mohn-rho
+if(!is.null(mohn_table)) { names(mohn_table) <- c("Quantity","Peel year","Mohn's rho","Fishing-mortality rho")[seq_len(ncol(mohn_table))]; table_view(mohn_table,"Saved Mohn's rho values and calculation metadata") } else cat("Mohn's rho is unavailable for this saved assessment.")
+```
+
+```{r}
+#| label: tbl-hindcast-mase
+if(!is.null(hindcast_table)) table_view(hindcast_table,"Available saved-output hindcast MASE values") else cat("No hindcast MASE values are available.")
+```
+
+## Reproducibility and technical limitations
+
+```{r}
+#| label: tbl-software-provenance
+table_view(software,"Recorded software and package provenance")
+```
+
+```{r}
+#| label: tbl-source-integrity
+table_view(integrity_counts,"Source-file hash verification counts")
+cat("\nThe full validated technical archive contains every annual trajectory, parameter estimate, covariance-availability record, residual table, warning, diagnostic result, source-file hash and machine-readable export. The concise report does not replace or alter that archive.\n")
+cat("\nParameter-estimate rows retained in the archive: ",ifelse(is.na(parameter_count),"not recorded",parameter_count),".\n",sep="")
+```
+
+The report was rendered from a frozen, previously validated ss3-wise output bundle. Figure panels are generated from its parsed saved assessment object using native ss3diags2 plotters by default and native r4ss plotters only where ss3diags2 lacks a suitable figure or cannot correctly represent saved values. No new analytical calculations or Stock Synthesis runs were performed during report generation. Rendering versions and the source-bundle checksum are recorded in the accompanying manifest.
+
+Components marked unavailable reflect the saved files and outputs present in the validated bundle; they do not imply a failed diagnostic. The archive retains detailed reasons, raw warning text, all annual values, and complete diagnostic tables.
+
+**Fiskwise reporting components:** the workflow reuses Quarto rendering, r4ss and ss3diags2 native figures, and the wise-writing pattern of converting validated analytical artifacts into a structured, reproducible document. The SS3-specific bundle reader, metadata mapping, availability summaries and assessment figure selection are ss3-wise components; they do not duplicate a general document authoring engine.
+
+This report contains technical results only and requires review by a responsible human before use.
+

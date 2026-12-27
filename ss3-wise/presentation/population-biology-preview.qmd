@@ -1,0 +1,78 @@
+---
+format:
+  revealjs:
+    theme:
+      - default
+      - assets/theme.scss
+    width: 1600
+    height: 900
+    center: false
+    slide-number: c/t
+    hash: true
+    menu: true
+    progress: true
+    controls: true
+    transition: fade
+    embed-resources: true
+params:
+  data_file: null
+  biology_plot_dir: null
+  assessment_label: null
+execute:
+  echo: false
+  warning: false
+  message: false
+  error: false
+---
+
+```{r}
+#| label: biology-preview-setup
+#| include: false
+if (is.null(params$data_file) || !file.exists(params$data_file)) {
+  stop("Pass a saved analytical bundle with the data_file parameter.")
+}
+if (is.null(params$biology_plot_dir) || !nzchar(params$biology_plot_dir)) {
+  stop("Pass a private output directory with the biology_plot_dir parameter.")
+}
+x <- readRDS(params$data_file)
+parsed <- x$saved$parsed
+meta <- if (is.data.frame(x$model_set$metadata) && nrow(x$model_set$metadata)) {
+  x$model_set$metadata[1L, , drop = FALSE]
+} else data.frame()
+ss3_version <- if (nrow(meta) && "ss3_version" %in% names(meta)) {
+  as.character(meta$ss3_version[[1L]])
+} else "Not recorded"
+assessment_label <- if (is.null(params$assessment_label) || !nzchar(params$assessment_label)) {
+  x$assessment_id
+} else params$assessment_label
+```
+
+::: {.title-art}
+```{r}
+#| label: biology-preview-trajectories
+#| fig-width: 7
+#| fig-height: 4.2
+#| out-width: 100%
+if (!is.null(parsed) && !is.null(x$trajectories) && nrow(x$trajectories)) {
+  stock <- ss3diags2::ss3stk(parsed, output = "mle")
+  panels <- lapply(c("SSB", "Rec", "Catch", "F"), function(type) {
+    ss3diags2::ss3plot_trj(stock, type = type, refpts = FALSE, ci = TRUE, text = TRUE)
+  })
+  grid::grid.draw(gridExtra::arrangeGrob(grobs = panels, ncol = 2L))
+} else cat("Saved population trajectories are unavailable.")
+```
+:::
+
+::: {.title-kicker}
+Saved assessment biology
+:::
+
+::: {.title-heading}
+`r assessment_label`
+:::
+
+::: {.title-subtitle}
+Population Biology · SS3 version `r ss3_version`
+:::
+
+<!-- POPULATION_BIOLOGY_SECTION -->

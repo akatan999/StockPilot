@@ -1,0 +1,17 @@
+StockPilot stochastic forecast pilot: Pandalus borealis
+Forecast horizon: 3 years through 2027
+Method: joint_mvln using ss3diags2::ss3mvln(method='joint') and ss3diags2::ss3stk
+Simulations per scenario: 1000
+Random seed: 20261211
+Forecast SS3 workers: 6
+Common random numbers: TRUE (the same seed is passed to the native MVLN draw for each F scenario)
+Scenario count: 8 ; F multipliers: 0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4
+Uncertainty source: saved SS3 joint covariance of fitted parameters and derived quantities, propagated by the installed ss3diags2 multivariate lognormal approximation.
+Not represented: future recruitment process error, implementation error, observation error resampling, or other stochastic processes; no forecast uncertainty is invented for catch where the native MVLN method holds catch at the SS3 scenario value.
+Available Blim/Btrigger metadata: No Blim or distinct Btrigger configured in the saved Pandalus borealis assessment.
+Selected F reference: annF_MSY = 0.278319 yr^-1
+Selected SSB denominator: SSB_MSY = 14899.3 tonnes
+Saved SS3 derived quantities identify the MSY fishing reference as equal to the assessment-target proxy.
+Saved forecast.ss inputs specify a fixed-catch bridge in 2025 and F-controlled years from 2026 through 2027.
+All eight stochastic scenario runs used isolated output directories and an SS3 Hessian; original assessment inputs and approved deterministic outputs were left unchanged.
+This validates forecast workflow behavior and data handling, not scientific advice or stock status.
