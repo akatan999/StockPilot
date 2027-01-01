@@ -1,4 +1,15 @@
-# StockPilot v1.0
+# StockPilot changelog
+
+## v1.0.1
+
+- Bundles verified assessment-area polygons for CBH, Pandalus and ICCAT Yellowfin. Other stocks use the configured local Global SS3 Database. Missing geography produces a non-blocking reason in the console and execution log.
+- Restores Topics and subtopic navigation, Escape handling, the approved SS3 architecture figure and animation layout, and both saved Pandalus sex-transition figures. Presentation checks cover actual embedded images and feature applicability.
+- Reconciles native historical and no-fishing spawning output by area and growth pattern before calling the existing ss3diags2 fishing-impact calculation. Preserves native F definitions, the eight-scenario grid and the negligible-fishing convention. Reports signed discrepancies and native forecast constraints explicitly.
+- Keeps forecast aliases, unit arguments and interval settings in the saved-result report renderer. Reports unavailable sex-transition onset metadata explicitly.
+- Records projected Kobe classifications from paired draws with an explicit fixed-reference fallback. Strengthens fitted-parameter and parallel checkpoint verification and supports saved-only stochastic reporting recovery.
+- Uses DPS GSA 17–20 as an internal regression case. The three public examples remain CBH, Pandalus and Yellowfin. The definitive CBH example includes five retrospective peels, eight scenarios, 1,000 draws per scenario, a 75,236-tonne 2025 bridge, and native MSY references.
+
+## v1.0
 
 - Provides a single portable master launcher, a commented configuration template, modular Full, Standard and Custom presentations, and HTML and editable Word technical reports.
 - Preserves SS3 fitted-parameter replay, native apical fleet–season controls, separate reported annual F, and identical point and covariance inputs. The nominal zero scenario uses absolute apical F = 0.001 by default. Reference calculations continue to use exact zero.

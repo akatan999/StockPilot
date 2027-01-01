@@ -55,11 +55,16 @@ list(
     # compatible regulated-dynamic-reference-artifact.rds. Fresh mode calculates its own.
 
     # 7. Geographical mapping -----------------------------------------------
-    # Default geography = NULL omits database mapping. Supply a local database path to enable it.
+    # The CBH, Pandalus and YFT polygons and the coastline are bundled.
+    # Other stock polygons require an authorised local copy of the private database.
+    # https://github.com/akatan999/SS-worldwide-database
+    # Set database_root below or set the STOCKPILOT_SS3_DATABASE environment variable.
+    # An unavailable map and its menu entry are omitted. Other modules are independent of geography.
+    # The console and execution log distinguish an inaccessible database from a polygon problem.
     geography = NULL,
     # Example replacement: geography = list(stock_code = NULL,
       # Explicit example "her.27.25-2932": selects <database_root>/<code>/shapefiles/<code>.zip
-      # by exact stock code. An invalid or ambiguous code fails preflight. No species-name matching.
+      # by exact stock code. An invalid or ambiguous code is reported and the map is omitted.
     #   database_root = "C:/path/to/SS-worldwide-database",
       # No default. Use your local database checkout, e.g. "D:/Data/SS-worldwide-database".
     #   coastline_file = NULL,

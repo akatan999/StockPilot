@@ -27,8 +27,7 @@ stockpilot_run_config <- local({
         resolve(options$geography$coastline_file)
       if (is.null(options$geography$coastline_layer))
         options$geography$coastline_layer <- "ne_10m_coastline"
-      if (!file.exists(options$geography$coastline_file))
-        stop("Coastline file missing. Supply geography$coastline_file or restore the bundled asset.")
+      # Missing map assets are reported by the optional geography module.
     }
     for (field in c("quarto_bin", "forecast_output_dir", "regulated_reference_point_file", "asset_cache_dir"))
       if (!is.null(options[[field]])) options[[field]] <- resolve(options[[field]])

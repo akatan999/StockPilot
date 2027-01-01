@@ -24,13 +24,7 @@ stockpilot_prepare_run <- function(input, output, modules, cfg) {
   if (!dir.exists(input)) stop("Assessment directory missing: ", input)
   if (!length(modules) || !all(modules %in% c("review", "process_error", "reference_points",
       "fishing_impact", "forecasts", "presentation", "report"))) stop("Invalid modules.")
-  if (!is.null(cfg$geography$stock_code)) {
-    source("ss3-wise/workflows/R/distribution_map.R", local = TRUE)
-    polygon <- ss3_explicit_stock_polygon(cfg$geography$database_root, cfg$geography$stock_code)
-    geometry <- ss3_read_polygon_archive(polygon$path, polygon$layer)
-    message("StockPilot geography: ", cfg$geography$stock_code, " | ", polygon$path,
-      " | ", polygon$layer, " | validated polygon features: ", nrow(geometry))
-  }
+  # Optional geography is resolved by the reporting module after preflight.
   if (grepl("(^|/)[.][.](/|$)", chartr("\\", "/", output)))
     stop("Use a resolved output path without parent traversal.")
   origin <- ss3_canonical_comparison_path(input)

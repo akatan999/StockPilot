@@ -139,7 +139,8 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
   saved_reports_path <- file.path(forecast_output_dir, "hessian_forecast_reports.rds")
   saved_scenario_path <- file.path(forecast_output_dir, "stochastic_catch_scenario_table.csv")
   saved_draws <- if (file.exists(saved_draws_path)) readRDS(saved_draws_path) else NULL
-  saved_reports <- if (file.exists(saved_reports_path)) readRDS(saved_reports_path) else NULL
+  saved_reports <- if (file.exists(saved_reports_path)) readRDS(saved_reports_path) else
+    if (length(historical_parsed$endyr)) list(list(endyr = historical_parsed$endyr)) else NULL
   saved_scenarios <- if (file.exists(saved_scenario_path))
     utils::read.csv(saved_scenario_path, stringsAsFactors = FALSE, check.names = FALSE) else NULL
   technical_lines <- readLines(file.path(forecast_output_dir, "technical_summary.txt"),
@@ -155,15 +156,29 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
     suppressWarnings(as.numeric(parts[[2L]]))
   }
   selected_F_line <- technical_line("Selected F reference:")
+  if (!nzchar(selected_F_line)) selected_F_line <- technical_line("Selected F reference point:")
+  f_unit <- if (grepl("proportion|exploitation|dimensionless", selected_F_line, ignore.case = TRUE))
+    "proportion" else if (grepl("yr|year", selected_F_line, ignore.case = TRUE)) "yr^-1" else ""
+  f_unit_suffix <- if (nzchar(f_unit)) paste0(" (", f_unit, ")") else ""
   selected_SSB_line <- technical_line("Selected SSB denominator:")
   selected_F_value <- technical_reference_value(selected_F_line)
   selected_SSB_value <- technical_reference_value(selected_SSB_line)
   selected_reference_field <- function(line, fallback) {
-    field <- sub("^.*?:\\s*([^[:space:]=]+)\\s*=.*$", "\\1", line, perl = TRUE)
+    field <- sub("^.*[[:space:]]([^[:space:]=]+)[[:space:]]*=.*$", "\\1", line, perl = TRUE)
     if (!nzchar(line) || identical(field, line) || !nzchar(field)) fallback else field
   }
   selected_F_field <- selected_reference_field(selected_F_line, "selected fishing reference")
   selected_SSB_field <- selected_reference_field(selected_SSB_line, "selected biomass reference")
+  if (length(saved_draws$mvln)) {
+    forecast_inputs <- list.files(forecast_output_dir, pattern = "^forecast[.]ss$",
+      recursive = TRUE, full.names = TRUE)
+    aliases <- if (length(forecast_inputs))
+      forecast_msy_aliases(forecast_inputs[[1L]], historical_parsed) else NULL
+    if (length(aliases)) saved_draws$mvln <- lapply(saved_draws$mvln, function(mv) {
+      mv$reference_aliases <- aliases
+      mv
+    })
+  }
   forecast_year_roles <- if (length(saved_reports))
     ss3_forecast_saved_year_roles(forecast_output_dir, saved_reports[[1L]]$endyr) else
       ss3_forecast_saved_year_roles(forecast_output_dir)
@@ -178,6 +193,76 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
       row.names = FALSE, fileEncoding = "UTF-8")
   }
 
+  reference_changes <- FALSE
+  corrected_summary <- NULL
+  if (length(saved_draws$mvln) && length(forecast_year_roles$intermediate_years) &&
+      all(is.finite(c(selected_F_value, selected_SSB_value)))) {
+    b <- list(SSB = selected_SSB_value, SSB_name = selected_SSB_field)
+    f <- list(F = selected_F_value, F_name = selected_F_field)
+    original <- saved_draws$mvln
+    saved_draws$mvln <- lapply(original, forecast_configure_mv_references, reference_B = b, reference_F = f)
+    reference_changes <- any(vapply(names(original), function(nm) {
+      a <- original[[nm]]$kb
+      z <- saved_draws$mvln[[nm]]$kb
+      !isTRUE(all.equal(a$stock, z$stock)) || !isTRUE(all.equal(a$harvest, z$harvest))
+    }, logical(1)))
+    if (reference_changes) {
+      endyr <- forecast_year_roles$intermediate_years[1L] - 1L
+      final <- max(vapply(saved_draws$mvln, function(mv) max(mv$kb$year), numeric(1)))
+      first <- min(vapply(saved_draws$mvln, function(mv) min(mv$kb$year), numeric(1)))
+      all_stocks <- lapply(names(original), function(nm) {
+        st <- ss3diags2::ss3stk(saved_draws$mvln[[nm]], output = "iters", name = nm)
+        attr(st, "endyr") <- endyr
+        st
+      })
+      saved_draws$stocks <- FLCore::FLStocks(stats::setNames(all_stocks, names(original)))
+      attr(saved_draws$stocks, "endyr") <- endyr
+      resolved <- c(file.path(forecast_output_dir, "resolved-forecast-config.R"),
+        file.path(dirname(forecast_output_dir), "resolved-forecast-config.R"))
+      resolved <- resolved[file.exists(resolved)]
+      forecast_config <- if (length(resolved)) dget(resolved[1L]) else list()
+      probs <- forecast_config$stochastic_interval %||% c(.025, .975)
+      relative <- forecast_mvn_trajectory_figures(saved_draws, first, final, endyr + 1L,
+        selected_F_field, selected_SSB_field,
+        f_units = forecast_config$f_units %||% f_unit,
+        ssb_units = forecast_config$ssb_units %||% unit_labels$spawning_output,
+        catch_units = forecast_config$catch_units %||% unit_labels$catch,
+        recruitment_units = forecast_config$recruitment_units %||% unit_labels$recruitment,
+        recruitment_scale = forecast_config$recruitment_scale %||% unit_labels$recruitment_scale %||% 1,
+        probs = probs)$relative
+      scenarios <- data.frame(scenario_label = saved_scenarios$Scenario,
+        multiplier = as.numeric(saved_scenarios[["F multiplier"]]))
+      comparisons <- forecast_mvn_comparison_figures(saved_draws, scenarios,
+        selected_F_value, selected_SSB_value, selected_F_field, selected_SSB_field,
+        intermediate_year = endyr + 1L)
+      plots <- list(relative_biomass_fishing_mortality = relative,
+        catch_vs_F_over_reference = comparisons$catch_vs_F,
+        subsequent_SSB_vs_F_over_reference = comparisons$subsequent_SSB_vs_F)
+      for (nm in names(plots)) ggplot2::ggsave(file.path(plots_dir, plot_files[[nm]]),
+        plots[[nm]], width = 9, height = 6.5, dpi = 180, bg = "white")
+      corrected_summary <- lapply(saved_draws$mvln, function(mv) {
+        d <- as.data.frame(mv$kb)
+        list(b = stats::quantile(d$stock[d$year == endyr + 3L], c(probs[1L], .5, probs[2L]),
+          type = 8, na.rm = TRUE), f = 100 * mean(d$harvest[d$year == endyr + 2L] > 1, na.rm = TRUE))
+      })
+      risk_file <- file.path(forecast_output_dir, "probability_of_risk.csv")
+      if (file.exists(risk_file) && isTRUE(forecast_options$probability_plot)) {
+        risk <- utils::read.csv(risk_file)
+        is_f <- risk$event == "F above selected reference"
+        for (i in which(is_f)) {
+          d <- saved_draws$mvln[[risk$scenario[i]]]$kb
+          if (is.null(d)) stop("No saved draws for the forecast risk scenario.")
+          risk$risk[i] <- mean(d$harvest[d$year == risk$year[i]] > 1, na.rm = TRUE)
+          risk$risk_percent[i] <- risk$risk[i] * 100
+        }
+        colors <- forecast_scenario_palette(names(original))
+        risk_plot <- forecast_mvn_risk_plot(risk, colors)
+        if (!is.null(risk_plot)) ggplot2::ggsave(file.path(plots_dir, plot_files[["probability_of_risk"]]),
+          risk_plot, width = 10, height = 8, dpi = 180, bg = "white")
+      }
+    }
+  }
+
   # ss3diags2's stochastic FLStockR object may only contain the configured
   # forecast-history display window. Rebuild the Kobe path from the full saved
   # assessment output whenever it is available; this changes no forecast draw.
@@ -188,20 +273,18 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
       requireNamespace("FLCore", quietly = TRUE) &&
       exists("forecast_mvn_kobe_figure", mode = "function")) {
     forecast_stock <- saved_draws$stocks[[1L]]
+    history_ref <- switch(selected_F_field, annF_Btgt = "Btgt", annF_SPR = "SPR",
+      annF_MSY = "MSY", NULL)
     history_stock <- ss3diags2::ss3stk(historical_parsed, output = "mle",
-      source = "derived", fwd = FALSE, Fref = "MSY")
+      source = "derived", fwd = FALSE, Fref = history_ref)
     FLCore::refpts(history_stock) <- FLCore::refpts(forecast_stock)
     attr(history_stock, "basis") <- attr(forecast_stock, "basis")
     intermediate_year <- if (length(forecast_year_roles$intermediate_years))
       as.integer(forecast_year_roles$intermediate_years[[1L]]) else
         as.integer(saved_reports[[1L]]$endyr) + 1L
-    ref_line <- grep("^Selected SSB denominator:", readLines(file.path(forecast_output_dir,
-      "technical_summary.txt"), warn = FALSE), value = TRUE)
-    ref_label <- if (length(ref_line)) sub("^Selected SSB denominator: ([^ ]+).*$", "\\1", ref_line[[1L]]) else
-      "selected biomass reference"
     kobe_plot <- forecast_mvn_kobe_figure(saved_draws, intermediate_year,
-      historical_stock = history_stock, reference_SSB_label = ref_label,
-      reference_F_label = sub("^Selected F reference: ([^ ]+).*$", "\\1", selected_F_line),
+      historical_stock = history_stock, reference_SSB_label = selected_SSB_field,
+      reference_F_label = selected_F_field,
       reference_SSB_value = selected_SSB_value,
       reference_F_value = selected_F_value)
     ggplot2::ggsave(historical_kobe, kobe_plot, width = 10.5, height = 7.5,
@@ -248,6 +331,21 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
   denominator <- grep("^Selected SSB denominator:", readLines(file.path(forecast_output_dir, "technical_summary.txt"),
     warn = FALSE), value = TRUE)
   denominator <- if (length(denominator)) sub("^Selected SSB denominator: ([^ ]+).*$", "\\1", denominator[[1L]]) else NULL
+  if (!is.null(corrected_summary)) {
+    b <- grep("^Relative SSB ", names(table), value = TRUE)
+    fish_risk <- grep("^P\\(F ", names(table), value = TRUE)
+    for (i in seq_len(nrow(table))) {
+      row <- corrected_summary[[as.character(table$Scenario[i])]]
+      if (is.null(row)) stop("Forecast table scenario does not match the saved draws.")
+      for (nm in b) {
+        at <- if (grepl("lower", nm)) 1L else if (grepl("upper", nm)) 3L else 2L
+        table[[nm]][i] <- row$b[at]
+      }
+      for (nm in fish_risk) table[[nm]][i] <- row$f
+    }
+    names(table)[match(b, names(table))] <- sub("\\(SSB / .*\\)",
+      paste0("(SSB / ", selected_SSB_field, ")"), b)
+  }
   if (length(saved_reports)) table <- ss3_forecast_display_years(table,
     saved_reports[[1L]]$endyr, denominator, forecast_output_dir)
   if (!nrow(table) || !all(c("Scenario", "F multiplier") %in% names(table)))
@@ -416,7 +514,7 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
   }
   fields <- list(
     f_ratio = list(label = "Scenario / requested apical F multiplier", values = scenario_display),
-    reported_f = list(label = paste0("Reported F ", advice_year, " (yr^-1)"), values = if (!is.null(f_name)) fmt_small(table[[f_name]], 3L) else rep("-", nrow(table))),
+    reported_f = list(label = paste0("Reported F ", advice_year, f_unit_suffix), values = if (!is.null(f_name)) fmt_small(table[[f_name]], 3L) else rep("-", nrow(table))),
     catch_intermediate_year = list(label = paste0(
       if (is.null(bridge_audit)) "Fixed catch " else "Realised bridge catch ",
       intermediate_year, " (", catch_unit, ")"), values = catch_values(intermediate_year, intermediate_catch)),
@@ -596,10 +694,10 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
       "Saved historical Kobe segment and projected scenarios; full fitted-history coverage is not available in the saved artifacts."
   kobe_refs <- if (file.exists(quadrant_path)) utils::read.csv(quadrant_path, stringsAsFactors = FALSE) else data.frame()
   kobe_reference_note <- if ("reference_treatment" %in% names(kobe_refs)) {
-    if (any(startsWith(kobe_refs$reference_treatment, "Fixed regulated")))
-      "Regulated references are fixed across draws. Uncertainty in those benchmarks is not propagated. Excluded draws are recorded in the quadrant export."
-    else if (any(kobe_refs$reference_treatment == "fixed fallback"))
-      "Paired references are used where available; fixed selected references are used for groups without valid paired references. Excluded draws are recorded in the quadrant export."
+    if (any(grepl("fixed fallback", kobe_refs$reference_treatment, fixed = TRUE)))
+      "A fixed configured reference is used for any axis without verified compatible paired draws. Reference treatment and excluded draws are recorded in the quadrant export."
+    else if (any(grepl("fixed", kobe_refs$reference_treatment, ignore.case = TRUE)))
+      "Fixed references remain constant across draws. Reference treatment and excluded draws are recorded in the quadrant export."
     else "Contours and quadrants use paired reference draws. Excluded draws are recorded in the quadrant export."
   } else "Reference treatment is recorded in the quadrant export."
   density_period <- if (length(saved_reports)) paste0(
@@ -611,7 +709,7 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
     catch_vs_F_over_reference = "Forecast catch against fishing mortality relative to the selected reference point.",
     subsequent_SSB_vs_F_over_reference = "Fishing mortality in one year against spawning biomass in the subsequent year, preserving the lagged comparison.",
     historical_projected_kobe = history_caption,
-    forecast_kobe_density = paste0(density_period, "Paired Kobe draws use ",
+    forecast_kobe_density = paste0(density_period, "Kobe coordinates use ",
       selected_ssb, " and ", selected_f,
       ". ", kobe_reference_note),
     probability_of_risk = "Saved stochastic probabilities relative to configured biomass thresholds and the selected fishing-mortality reference point.")
@@ -678,36 +776,36 @@ ss3_forecast_reporting_prepare <- function(forecast_output_dir, output_dir,
 
 # Normalize saved draws once for both the contours and quadrant probabilities.
 # Reference columns are indexed by the native iteration identifiers, never by row order.
-ss3_forecast_kobe_normalize <- function(mv, year, reference_SSB_value = NULL,
-                                         reference_F_value = NULL) {
+ss3_forecast_kobe_normalize <- function(mv, year, reference_SSB_value,
+                                         reference_F_value, reference_SSB_field,
+                                         reference_F_field) {
   d <- as.data.frame(mv$kb)
   if (!all(c("year", "iter", "SSB", "F") %in% names(d)))
     stop("Kobe draws require year, iteration, SSB and reported F.")
   d <- d[d$year == year, , drop = FALSE]
-  if (anyDuplicated(d$iter)) stop("Duplicate Kobe iteration in year ", year, ".")
-  n <- nrow(d)
-  rp <- mv$refpts.iter
-  paired <- !is.null(rp) && !is.null(rownames(rp)) && !is.null(colnames(rp)) &&
-    all(c("Btgt", "Ftgt") %in% rownames(rp))
-  if (paired) {
-    idx <- match(as.character(d$iter), colnames(rp))
-    b <- as.numeric(rp["Btgt", idx]); f <- as.numeric(rp["Ftgt", idx])
-    valid <- is.finite(d$SSB) & is.finite(d$F) & is.finite(b) & b > 0 & is.finite(f) & f > 0
-    paired <- any(valid)
-  }
-  if (!paired) {
-    if (length(reference_SSB_value) != 1L || !is.finite(reference_SSB_value) || reference_SSB_value <= 0 ||
-        length(reference_F_value) != 1L || !is.finite(reference_F_value) || reference_F_value <= 0)
-      stop("Neither valid paired nor fixed Kobe reference points are available.")
-    b <- rep(reference_SSB_value, n); f <- rep(reference_F_value, n)
-    valid <- is.finite(d$SSB) & is.finite(d$F)
-  }
+  if (!nrow(d) || anyNA(d$iter) || anyDuplicated(d$iter))
+    stop("Missing or duplicate Kobe iterations in year ", year, ".")
+  b <- forecast_reference_axis(mv, "B", reference_SSB_field, reference_SSB_value, d$iter)
+  f <- forecast_reference_axis(mv, "F", reference_F_field, reference_F_value, d$iter)
+  valid <- is.finite(d$SSB) & d$SSB >= 0 & is.finite(d$F) & d$F >= 0 &
+    is.finite(b$value) & b$value > 0 & is.finite(f$value) & f$value > 0
   if (!any(valid)) stop("No valid Kobe draws for year ", year, ".")
-  data.frame(iter = d$iter[valid], stock = d$SSB[valid] / b[valid],
-    harvest = d$F[valid] / f[valid], reference_treatment =
-      if (length(mv$fixed_references)) paste("Fixed regulated", paste(mv$fixed_references, collapse = " and "))
-      else if (paired) "paired" else "fixed fallback",
-    total_draws = n, excluded_draws = sum(!valid), stringsAsFactors = FALSE)
+  data.frame(iter = d$iter[valid], stock = d$SSB[valid] / b$value[valid],
+    harvest = d$F[valid] / f$value[valid],
+    reference_treatment = paste("Biomass:", b$treatment, "| F:", f$treatment),
+    biomass_reference = reference_SSB_field, fishing_reference = reference_F_field,
+    total_draws = nrow(d), excluded_draws = sum(!valid), stringsAsFactors = FALSE)
+}
+
+ss3_forecast_kobe_probability_row <- function(p) {
+  green <- p$stock >= 1 & p$harvest <= 1
+  yellow <- p$stock < 1 & p$harvest <= 1
+  orange <- p$stock >= 1 & p$harvest > 1
+  red <- p$stock < 1 & p$harvest > 1
+  result <- 100 * vapply(list(green = green, yellow = yellow, orange = orange, red = red), mean, numeric(1))
+  if (any(!is.finite(result)) || abs(sum(result) - 100) > 1e-10)
+    stop("Kobe quadrant probabilities do not sum to 100%.")
+  stats::setNames(as.list(result), paste0("P_", names(result), "_percent"))
 }
 
 # Add joint same-year Kobe HDR contours from already saved ss3diags2 MVLN draws.
@@ -745,7 +843,8 @@ ss3_forecast_kobe_density_from_saved_draws <- function(stochastic, reports,
   scenario_rows <- Filter(Negate(is.null), scenario_rows)
   scenario_rows <- if (length(scenario_rows)) do.call(rbind, scenario_rows) else data.frame()
   if (!nrow(scenario_rows)) stop("None of the configured density scenarios exist in the saved draws.")
-  baseline_at <- which.min(abs(as.numeric(comparison$multiplier) - 1))
+  baseline_at <- which(abs(as.numeric(comparison$multiplier) - 1) <= 1e-8)
+  if (length(baseline_at) != 1L) stop("Exactly one saved 1.0 scenario is required.")
   baseline_key <- find_key(as.character(comparison$scenario_label[baseline_at]))
   if (is.na(baseline_key)) stop("A saved 1.0 scenario is required for terminal and intermediate years.")
   rows <- list(); k <- 0L
@@ -760,7 +859,8 @@ ss3_forecast_kobe_density_from_saved_draws <- function(stochastic, reports,
     }
     for (j in seq_len(nrow(selected))) {
       mv <- stochastic$mvln[[selected$key[j]]]
-      pts <- ss3_forecast_kobe_normalize(mv, yr, reference_SSB_value, reference_F_value)
+      pts <- ss3_forecast_kobe_normalize(mv, yr, reference_SSB_value, reference_F_value,
+        reference_SSB_label, reference_F_label)
       if (!nrow(pts)) next
       k <- k + 1L
       pts$year <- factor(yr, levels = years)
@@ -773,21 +873,13 @@ ss3_forecast_kobe_density_from_saved_draws <- function(stochastic, reports,
   }
   points <- if (length(rows)) do.call(rbind, rows) else data.frame()
   if (!nrow(points)) stop("No paired same-year Kobe draws were found for configured years.")
-  quadrant <- function(stock, harvest) {
-    ifelse(stock >= 1 & harvest <= 1, "green",
-      ifelse(stock < 1 & harvest <= 1, "yellow",
-        ifelse(stock >= 1 & harvest > 1, "orange", "red")))
-  }
   probability_rows <- lapply(split(points, interaction(points$year, points$scenario, drop = TRUE)), function(p) {
-    zone <- quadrant(p$stock, p$harvest)
     data.frame(year = as.integer(as.character(p$year[1L])), scenario = p$scenario[1L],
-      multiplier = p$multiplier[1L], n = length(zone),
+      multiplier = p$multiplier[1L], n = nrow(p),
+      biomass_reference = p$biomass_reference[1L], fishing_reference = p$fishing_reference[1L],
       reference_treatment = p$reference_treatment[1L], total_draws = p$total_draws[1L],
       excluded_draws = p$excluded_draws[1L],
-      P_green_percent = 100 * mean(zone == "green"),
-      P_yellow_percent = 100 * mean(zone == "yellow"),
-      P_orange_percent = 100 * mean(zone == "orange"),
-      P_red_percent = 100 * mean(zone == "red"), stringsAsFactors = FALSE)
+      ss3_forecast_kobe_probability_row(p), stringsAsFactors = FALSE)
   })
   probability_table <- do.call(rbind, probability_rows)
   utils::write.csv(probability_table, output_probabilities, row.names = FALSE, na = "")

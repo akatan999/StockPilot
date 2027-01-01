@@ -152,7 +152,9 @@ for (key in run_order) {
     stop("SS3 did not return every requested forecast year for scenario ", key, ".")
   forecast_assert_same_input(item$file, file.path(run_dir, "forecast.ss"))
   apical_check <- forecast_check_prescribed_apical_F(file.path(run_dir, "Forecast-report.sso"),
-    item$input$apical_schedule)
+    item$input$apical_schedule, populations = seq_len(as.integer(saved$nareas)),
+    seasons = seq_len(as.integer(saved$nseasons)),
+    years = seq.int(endyr + 1L, endyr + item$input$forecast_horizon))
   write.csv(apical_check, file.path(run_dir, "native-apical-F-validation.csv"), row.names = FALSE)
   if (any(!apical_check$accepted))
     stop("Native F-controlled seasonal apical F validation failed in ", key,
@@ -236,6 +238,7 @@ for (key in names(scenario_inputs)) {
   r_intermediate <- d[d$year == intermediate_year, , drop = FALSE]
   r_advice <- d[d$year == advice_year, , drop = FALSE]
   r_subsequent <- d[d$year == subsequent_year, , drop = FALSE]
+  starter_f <- forecast_annual_f_std(file.path(run_dirs[[key]], "Report.sso"))
   if (!nrow(r_intermediate) || !nrow(r_advice) || !nrow(r_subsequent))
     stop("The configured forecast horizon does not contain all requested reporting years.")
   # Loop 3 is the native SS3 result with the input catch/F records applied.
@@ -246,6 +249,7 @@ for (key in names(scenario_inputs)) {
     intermediate_year = intermediate_year, advice_year = advice_year,
     subsequent_year = subsequent_year,
     realized_reported_F_advice = mean(as.numeric(r_advice$ann_F), na.rm = TRUE),
+    starter_F_std_advice = starter_f$F_std[match(advice_year, starter_f$year)],
     catch_intermediate = sum(as.numeric(r_intermediate$Total_Catch), na.rm = TRUE),
     catch_advice = sum(as.numeric(r_advice$Total_Catch), na.rm = TRUE),
     catch_subsequent = sum(as.numeric(r_subsequent$Total_Catch), na.rm = TRUE),
@@ -355,7 +359,8 @@ writeLines(c(
   paste("Saved SS3 MSY definition uses target proxy:", msy_proxy),
   "Reference-point values are read from the saved model's derived quantities after a historical reproduction check.",
   paste("SS3 F reporting definition:", forecast_f_reporting_definition(starter_resolution$path)$description),
-  "Scenario F ratios use annual SS3 ann_F against annF_MSY; they do not use F_std unless the selected reference is explicitly an F_std quantity.",
+  paste("Scenario F ratios use final annual SS3 ann_F divided by", ref_final$F_name,
+    ". The technical comparison retains starter F_std separately."),
   "The starter-defined F_std measure is a separate SS3 reporting quantity, with its own option and units recorded in technical_summary.txt.",
   "Native forecast F inputs use apical F; scenario allocations preserve terminal fleet and seasonal apical proportions."
 ), file.path(out_dir, "reference_point_basis.txt"))

@@ -342,41 +342,24 @@ stockpilot_run <- function(assessment_dir, output_dir, stock_name = NULL,
     map_bundle <- readRDS(bundle_file)
     geography <- config$geography %||% NULL
     map_caption <- if (is.list(geography)) geography$caption %||% NULL else NULL
-    if (is.list(geography) && length(geography)) {
-      map_cache <- file.path(output_dir, "geography-cache")
-      if (!is.null(geography$database_root) && nzchar(as.character(geography$database_root))) {
-        map_result <- tryCatch(ss3_database_stock_area_map(
-          assessment_dir = assessment_dir, parsed = map_bundle$saved$parsed,
-          database_root = geography$database_root, cache_dir = map_cache,
-          coastline_file = geography$coastline_file %||% NULL,
-          coastline_layer = geography$coastline_layer %||% "ne_10m_land",
-          expected_stock_name = stock_name, stock_code = geography$stock_code), error = function(e)
-            list(status = "calculation_error", reason = conditionMessage(e),
-              stock_id = NA_character_, output_file = NA_character_, cache_status = "error"))
-        if (is.null(map_caption) && !is.null(map_result$caption)) map_caption <- map_result$caption
-      } else {
-        map_settings <- geography[setdiff(names(geography), "caption")]
-        map_args <- modifyList(list(stock_id = NULL, registry_file = NULL,
-          geometry_file = NULL, coastline_file = NULL,
-          cache_dir = map_cache), map_settings)
-        map_result <- tryCatch(do.call(ss3_cached_stock_area_map, map_args),
-          error = function(e) list(status = "calculation_error", reason = conditionMessage(e),
-            stock_id = map_args$stock_id, output_file = NA_character_, cache_status = "error"))
+    map_result <- ss3_resolve_reporting_map(geography, assessment_dir, map_bundle$saved$parsed,
+      file.path(output_dir, "geography-cache"), stock_name,
+      verified_path = if (isTRUE(config$distribution_map_verified))
+        config$presentation$distribution_map_path %||% config$report$distribution_map_path else NULL,
+      verified_id = config$presentation$distribution_map_id %||% config$report$distribution_map_id)
+    map_caption <- map_caption %||% map_result$caption
+    if (!identical(map_result$status, "available")) {
+      message(map_result$warning)
+      for (kind in intersect(modules, c("presentation", "report"))) {
+        # An absent map clears any rejected reporting override.
+        config[[kind]]$distribution_map_path <- NULL
+        config[[kind]]$distribution_map_id <- NULL
       }
-    } else {
-      configured <- config$presentation$distribution_map_path %||%
-        config$report$distribution_map_path %||% NULL
-      map_id <- config$presentation$distribution_map_id %||% config$report$distribution_map_id %||% NA_character_
-      verified <- isTRUE(config$distribution_map_verified) && !is.null(configured) && file.exists(configured)
-      map_result <- list(status = if (verified) "available" else "unavailable",
-        reason = if (verified) "Existing map path was explicitly marked as externally verified." else
-          "No verified geographical stock configuration was supplied; no distribution map was inferred.",
-        stock_id = map_id, output_file = if (verified) normalizePath(configured, winslash = "/") else NA_character_,
-        cache_status = "not_configured")
     }
     map_status_file <- file.path(output_dir, "distribution-map-availability.csv")
     map_record <- data.frame(status = as.character(map_result$status %||% "unavailable"),
       reason = as.character(map_result$reason %||% "No reason recorded."),
+      reason_code = as.character(map_result$reason_code %||% "available"),
       stock_id = as.character(map_result$stock_id %||% NA_character_),
       output_file = as.character(map_result$output_file %||% NA_character_),
       cache_status = as.character(map_result$cache_status %||% "not_configured"),
@@ -406,7 +389,7 @@ stockpilot_run <- function(assessment_dir, output_dir, stock_name = NULL,
     }
     record("stock_distribution_map", if (identical(map_result$status, "available"))
       paste0("available_", map_result$cache_status %||% "configured") else map_result$status %||% "unavailable",
-      map_started, paste(map_result$reason %||% "", map_status_file))
+      map_started, map_result$warning %||% paste(map_result$reason %||% "", map_status_file))
   }
   if ("forecasts" %in% modules) {
     rscript <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "Rscript.exe" else "Rscript")
@@ -600,6 +583,8 @@ stockpilot_run <- function(assessment_dir, output_dir, stock_name = NULL,
           file.exists(linear_output_path))
         cache_input_paths <- c(cache_input_paths, full_linear_source = linear_output_path)
       cache_settings$map_status <- as.character(map_result$status %||% "unavailable")
+      cache_settings$required_map <- isTRUE(config$require_distribution_map)
+      cache_settings$required_scientific_slides <- config$required_presentation_slides
       cache_code_roots <- c(presentation = "ss3-wise/presentation",
         workflows = "ss3-wise/workflows/R", forecasts = "ss3-wise/forecast/R")
       quarto_version <- if (!is.null(resolved_quarto)) {
@@ -829,6 +814,8 @@ stockpilot_run <- function(assessment_dir, output_dir, stock_name = NULL,
           identical(as.character(current_presentation$forecast_status[[1L]]), "available"),
         available_forecast_figures = available_forecast_figures,
         distribution_map_available = identical(map_result$status, "available"),
+        distribution_map_expected = isTRUE(config$require_distribution_map),
+        required_scientific_slides = config$required_presentation_slides,
         availability_file = availability_file,
         content_mode = content_mode,
         mode_selection_file = file.path(dirname(hierarchical_path), "presentation-mode-selection.csv"),

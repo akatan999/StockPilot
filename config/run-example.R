@@ -15,14 +15,16 @@ local({
     stop("Portable examples support presentation and report regeneration only.")
   output_dir <- if (exists("example_output_dir")) example_output_dir else file.path("outputs", id, view)
   stockpilot_config <- list(presentation = list(content_mode = view), report = list(formats = c("html", "docx")))
-  if (exists("example_geography")) {
-    stockpilot_config$geography <- example_geography
-    if (is.null(stockpilot_config$geography$coastline_file))
-      stockpilot_config$geography$coastline_file <- normalizePath(
-        "assets/geography/ne_10m_coastline.gpkg", winslash = "/", mustWork = TRUE)
-    if (is.null(stockpilot_config$geography$coastline_layer))
-      stockpilot_config$geography$coastline_layer <- "ne_10m_coastline"
-  }
+  # The release examples carry verified polygon identities independent of the renderer.
+  map_registry <- utils::read.csv("assets/geography/example-polygons.csv", stringsAsFactors = FALSE)
+  stock_code <- map_registry$stock_id[map_registry$example == id]
+  if (length(stock_code) != 1L) stop("Missing or ambiguous stock identity for bundled example ", id)
+  stockpilot_config$geography <- utils::modifyList(list(stock_code = stock_code),
+    if (exists("example_geography")) example_geography else list())
+  stockpilot_config$require_distribution_map <- TRUE
+  stockpilot_config$required_presentation_slides <- if (id == "Pandalus")
+    c("male-to-female-transition-probability-by-age",
+      "female-fraction-by-age-in-the-terminal-year-by-area") else character()
 
   if (view == "custom") stockpilot_config$presentation$custom_selection <-
     if (exists("example_selection")) example_selection else list(topics = c("Results", "Diagnostics"))
@@ -31,8 +33,7 @@ local({
   obj <- readRDS(file.path(assessment_dir, "assessment-review-data.rds"))
   obj$assessment_dir <- obj$saved$model_dir <- assessment_dir
   # Native biology reporting resolves the control file and data echo together.
-  if (file.exists(file.path(assessment_dir, "data_echo.ss_new")))
-    obj$saved$parsed$inputs$dir <- assessment_dir
+  obj$saved$parsed$inputs$dir <- assessment_dir
   if (!is.null(obj$fishing_impact$plot_paths)) {
     paths <- obj$fishing_impact$plot_paths
     paths[] <- file.path(assessment_dir, basename(paths))

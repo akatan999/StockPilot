@@ -1,4 +1,10 @@
-# StockPilot v1.0 release acceptance
+# StockPilot release acceptance
+
+## v1.0.1 production example
+
+The owner accepted the four scientific validation cases. The public payload contains CBH, Pandalus and ICCAT Yellowfin. The definitive CBH release example includes five valid retrospective peels and eight 1,000-draw scenarios with native MSY references, a 75,236-tonne 2025 bridge and 2026–2027 F-controlled years. Its management scenario at nominal zero uses absolute native apical F = 0.001. The production gate validates availability, pairing and defaults from the compressed example. Yellowfin’s saved assessment has no newly generated stochastic forecasts. DPS remains an independent internal case.
+
+## v1.0 release acceptance
 
 **Prof. Massimiliano Cardinale**
 

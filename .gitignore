@@ -6,6 +6,11 @@
 .Rhistory
 .RData
 /local-validation/
+/local-reproducibility/
+/AGENTS.md
+/config/regenerate-cbh-production.R
+/config/resume-stochastic.R
+/ss3-wise/tests/test_v101_scientific_corrections.R
 # Preserve original compression evidence locally. Only portable copies ship.
 /examples/validated-results/manifest.csv
 /examples/validated-results/CBH/

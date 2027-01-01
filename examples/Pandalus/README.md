@@ -8,8 +8,7 @@ The forecast bundle comes from the definitive corrected production, including th
 stockpilot_example <- "Pandalus"
 example_view <- "full"
 example_modules <- c("presentation", "report")
-# Optional verified polygon from an authorised local database checkout.
-# example_geography <- list(stock_code = "pra.27.3a4a", database_root = "path/to/database")
+# The verified pra.27.3a4a map is bundled.
 source("config/run-example.R")
 ```
 

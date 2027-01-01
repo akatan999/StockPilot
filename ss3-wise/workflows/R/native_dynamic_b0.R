@@ -2,11 +2,45 @@
 # cannot distinguish repeated area / biological-pattern columns.
 ss3_native_dynamic_b0 <- function(parsed, assessment_dir) {
   d <- parsed$Dynamic_Bzero
-  if (is.data.frame(d) && all(c("Yr", "Era", "SSB_nofishing") %in% names(d)) &&
-      !anyDuplicated(d$Yr[d$Era == "TIME"])) return(list(data = d, source = "r4ss Dynamic_Bzero"))
   path <- file.path(assessment_dir, "Report.sso")
-  if (!file.exists(path)) stop("Native no-fishing report is unavailable.")
-  lines <- readLines(path, warn = FALSE)
+  lines <- if (file.exists(path)) trimws(readLines(path, warn = FALSE)) else character()
+  fitted <- if (length(parsed$startyr) && length(parsed$endyr))
+    seq.int(parsed$startyr, parsed$endyr) else NULL
+  annual <- parsed$annual_time_series
+  if (!is.data.frame(annual) || !all(c("year", "SSB") %in% names(annual))) {
+    q <- parsed$derived_quants
+    use <- if (is.data.frame(q)) grepl("^SSB_[0-9]{4}$", q$Label) else logical()
+    annual <- if (any(use)) data.frame(year = as.integer(sub("^SSB_", "", q$Label[use])),
+      SSB = q$Value[use]) else NULL
+  }
+  reconcile <- function(year, actual, reference, label) {
+    if (is.null(reference)) return(NA_real_)
+    at <- match(year, reference$year)
+    if (anyDuplicated(reference$year) || anyNA(at) || any(!is.finite(reference$SSB[at])))
+      stop("Incomplete or ambiguous native comparison for ", label, ".")
+    other <- reference$SSB[at]
+    error <- max(abs(actual - other) / pmax(abs(other), 1)) * 100
+    if (!is.finite(error) || error > 0.02) stop(label, " does not reconcile with native SS3 output.")
+    error
+  }
+  validate <- function(x) {
+    ix <- which(x$Era == "TIME")
+    if (!length(ix) || !is.numeric(x$Yr) || any(!is.finite(x$Yr)) ||
+        any(x$Yr != floor(x$Yr)) || anyDuplicated(x$Yr[ix]) ||
+        (!is.null(fitted) && !setequal(x$Yr[ix], fitted)) ||
+        any(!is.finite(x$SSB[ix]) | x$SSB[ix] < 0 |
+            !is.finite(x$SSB_nofishing[ix]) | x$SSB_nofishing[ix] <= 0))
+      stop("Invalid or incomplete native spawning biomass series.")
+    ix
+  }
+  parsed_total <- is.data.frame(d) && all(c("Yr", "Era", "SSB", "SSB_nofishing") %in% names(d))
+  if (!any(grepl("^Spawning_Biomass_Report_[12] ", lines))) {
+    if (!parsed_total) stop("Native no-fishing report is unavailable or has no recognised aggregate.")
+    ix <- validate(d)
+    return(list(data = d, source = "r4ss Dynamic_Bzero",
+      max_with_fishery_difference_percent = reconcile(d$Yr[ix], d$SSB[ix], annual, "Historical SSB"),
+      max_no_fishing_difference_percent = NA_real_))
+  }
   block <- function(label) {
     k <- grep(paste0("^Spawning_Biomass_Report_[12] ", label), trimws(lines))
     if (length(k) != 1L) stop("Cannot uniquely identify native spawning block: ", label)
@@ -34,13 +68,16 @@ ss3_native_dynamic_b0 <- function(parsed, assessment_dir) {
       !identical(no$era, yes$era)) stop("Native spawning blocks have inconsistent dimensions.")
   out <- data.frame(Yr = no$year, Era = no$era, SSB = rowSums(yes$values),
     SSB_nofishing = rowSums(no$values))
-  a <- parsed$annual_time_series
-  ix <- which(out$Era == "TIME"); j <- match(out$Yr[ix], a$year)
-  if (!length(ix) || anyNA(j) || any(!is.finite(out$SSB_nofishing[ix])) ||
-      any(out$SSB_nofishing[ix] <= 0)) stop("Invalid native no-fishing spawning series.")
-  error <- max(abs(out$SSB[ix] - a$SSB[j]) / pmax(abs(a$SSB[j]), 1)) * 100
-  if (!is.finite(error) || error > 0.02) stop("Area-pattern spawning sums do not match annual SSB.")
+  ix <- validate(out)
+  if (any(!is.finite(c(yes$values, no$values)) | c(yes$values, no$values) < 0))
+    stop("Missing or invalid native area-pattern spawning component.")
+  unfished <- if (parsed_total) {
+    ind <- validate(d)
+    data.frame(year = d$Yr[ind], SSB = d$SSB_nofishing[ind])
+  }
   list(data = out, source = "Report.sso labelled area and biological-pattern blocks",
-    dimensions = no$dimensions, max_with_fishery_difference_percent = error,
-    no_fishing_by_area_pattern = no$values)
+    dimensions = no$dimensions,
+    max_with_fishery_difference_percent = reconcile(out$Yr[ix], out$SSB[ix], annual, "Historical SSB"),
+    max_no_fishing_difference_percent = reconcile(out$Yr[ix], out$SSB_nofishing[ix], unfished, "Unfished SSB"),
+    with_fishing_by_area_pattern = yes$values, no_fishing_by_area_pattern = no$values)
 }

@@ -1,15 +1,9 @@
-"year","scenario","multiplier","n","reference_treatment","total_draws","excluded_draws","P_green_percent","P_yellow_percent","P_orange_percent","P_red_percent"
-2025,"Intermediate 2025",,200,"Fixed regulated Ftgt and Btgt",200,0,77.5,22.5,0,0
-2026,"Regulated F30 x 0.6",0.6,200,"Fixed regulated Ftgt and Btgt",200,0,94,6,0,0
-2027,"Regulated F30 x 0.6",0.6,200,"Fixed regulated Ftgt and Btgt",200,0,97.5,2.5,0,0
-2028,"Regulated F30 x 0.6",0.6,200,"Fixed regulated Ftgt and Btgt",200,0,99.5,0.5,0,0
-2029,"Regulated F30 x 0.6",0.6,200,"Fixed regulated Ftgt and Btgt",200,0,99.5,0.5,0,0
-2026,"Regulated F30 x 1",1,200,"Fixed regulated Ftgt and Btgt",200,0,44,3.5,49.5,3
-2027,"Regulated F30 x 1",1,200,"Fixed regulated Ftgt and Btgt",200,0,45.5,2,50,2.5
-2028,"Regulated F30 x 1",1,200,"Fixed regulated Ftgt and Btgt",200,0,45.5,2,49.5,3
-2029,"Regulated F30 x 1",1,200,"Fixed regulated Ftgt and Btgt",200,0,44,3.5,46.5,6
-2026,"Regulated F30 x 1.4",1.4,200,"Fixed regulated Ftgt and Btgt",200,0,0,0,93.5,6.5
-2027,"Regulated F30 x 1.4",1.4,200,"Fixed regulated Ftgt and Btgt",200,0,0,0,92.5,7.5
-2028,"Regulated F30 x 1.4",1.4,200,"Fixed regulated Ftgt and Btgt",200,0,0,0,87.5,12.5
-2029,"Regulated F30 x 1.4",1.4,200,"Fixed regulated Ftgt and Btgt",200,0,0,0,73,27
-2024,"Terminal 2024",,200,"Fixed regulated Ftgt and Btgt",200,0,39,61,0,0
+"year","scenario","multiplier","n","biomass_reference","fishing_reference","reference_treatment","total_draws","excluded_draws","P_green_percent","P_yellow_percent","P_orange_percent","P_red_percent"
+2026,"FMSY x 0.6",0.6,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,8.3,91.7,0,0
+2027,"FMSY x 0.6",0.6,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,46,54,0,0
+2026,"FMSY x 1",1,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,3.8,45.5,4.6,46.1
+2027,"FMSY x 1",1,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,17,32.3,16.9,33.8
+2026,"FMSY x 1.4",1.4,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,0,0,8.4,91.6
+2027,"FMSY x 1.4",1.4,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,0,0,23.1,76.9
+2025,"Intermediate 2025",,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,0.1,99.9,0,0
+2024,"Terminal 2024",,1000,"SSB_MSY","annF_MSY","Biomass: fixed fallback | F: paired",1000,0,0,100,0,0

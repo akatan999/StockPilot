@@ -1,8 +1,13 @@
 # Create a stock-area map from an exact database stock code or registered identity.
 
 ss3_registered_polygon_source <- function(database_root, row) {
-  ss3_polygon_archive(file.path(database_root, as.character(row$github_name[[1L]]),
-    "shapefiles", as.character(row$zip_filename[[1L]])))
+  stock_code <- as.character(row$github_name[[1L]])
+  archive <- as.character(row$zip_filename[[1L]])
+  path <- file.path(database_root, stock_code, "shapefiles", archive)
+  if (file.exists(path)) return(ss3_polygon_archive(path))
+  if (identical(archive, paste0(stock_code, ".zip")))
+    return(ss3_explicit_stock_polygon(database_root, stock_code))
+  ss3_polygon_archive(path)
 }
 
 ss3_polygon_archive <- function(path) {
@@ -31,9 +36,10 @@ ss3_explicit_stock_polygon <- function(database_root, stock_code) {
   archives <- list.files(file.path(hits[[1L]], "shapefiles"))
   matches <- archives[tolower(archives) == tolower(expected)]
   if (length(matches) > 1L) stop("Ambiguous stock polygon archive for ", stock_code, ".")
-  if (!identical(matches, expected))
-    stop("Expected the exact polygon archive shapefiles/", expected, " for ", stock_code, ".")
-  ss3_polygon_archive(file.path(hits[[1L]], "shapefiles", expected))
+  if (identical(matches, expected))
+    return(ss3_polygon_archive(file.path(hits[[1L]], "shapefiles", expected)))
+  registry_archive <- file.path(database_root, "relational_database", "environmental", "geometries", expected)
+  ss3_polygon_archive(registry_archive)
 }
 
 ss3_read_polygon_archive <- function(path, layer) {
@@ -49,6 +55,75 @@ ss3_read_polygon_archive <- function(path, layer) {
   selected
 }
 
+
+
+ss3_resolve_reporting_map <- function(geography, assessment_dir, parsed, cache_dir, stock_name,
+                                       verified_path = NULL, verified_id = NULL) {
+  database_warning <- paste(
+    "StockPilot warning: The stock distribution map requires access to the private Global SS3 Database repository",
+    "(https://github.com/akatan999/SS-worldwide-database). The map will be omitted.",
+    "All other assessment, diagnostic, forecast and reporting modules will continue normally.")
+  geography <- geography %||% list()
+  default_coastline <- is.null(geography$coastline_file)
+  coastline <- geography$coastline_file %||% file.path("assets", "geography", "ne_10m_coastline.gpkg")
+  layer <- geography$coastline_layer %||% if (default_coastline) "ne_10m_coastline" else "ne_10m_land"
+  local_database <- geography$database_root %||% Sys.getenv("STOCKPILOT_SS3_DATABASE", unset = "")
+  fallback_code <- "polygon_unavailable_or_invalid"
+  result <- tryCatch({
+    if (!is.null(geography$geometry_file)) {
+      ss3_cached_stock_area_map(stock_id = geography$stock_id, registry_file = geography$registry_file,
+        geometry_file = geography$geometry_file, coastline_file = coastline,
+        cache_dir = cache_dir, registry_layer = geography$registry_layer, coastline_layer = layer,
+        expected_stock_name = geography$expected_stock_name)
+    } else if (!is.null(verified_path) && file.exists(verified_path)) {
+      list(status = "available", reason = "Existing map path was explicitly marked as externally verified.",
+        stock_id = verified_id, output_file = normalizePath(verified_path, winslash = "/"),
+        cache_status = "configured")
+    } else {
+      code <- geography$stock_code %||% basename(normalizePath(assessment_dir, winslash = "/", mustWork = FALSE))
+      bundled <- ss3_example_stock_area_map(code, cache_dir, coastline, layer)
+      if (!is.null(bundled)) bundled else if (dir.exists(local_database) && file.access(local_database, 4L) == 0L) {
+        ss3_database_stock_area_map(assessment_dir, parsed, local_database, cache_dir,
+          coastline_file = coastline, coastline_layer = layer, expected_stock_name = stock_name,
+          stock_code = geography$stock_code)
+      } else {
+        list(status = "unavailable", reason = database_warning, reason_code = "database_unavailable",
+          cache_status = "not_configured", stock_id = geography$stock_code)
+      }
+    }
+  }, error = function(e) list(status = "calculation_error", reason = conditionMessage(e),
+    cache_status = "error", stock_id = geography$stock_code))
+  if (!identical(result$status, "available")) {
+    result$reason_code <- result$reason_code %||% fallback_code
+    result$warning <- if (identical(result$reason_code, "database_unavailable")) database_warning else
+      paste("StockPilot warning: The stock distribution map will be omitted.", result$reason)
+  }
+  result
+}
+
+ss3_example_stock_area_map <- function(stock_code, cache_dir, coastline_file, coastline_layer,
+                                       registry_path = "assets/geography/example-polygons.csv") {
+  # Only an exact database ID or stock code can select a bundled archive.
+  if (is.null(stock_code) || !file.exists(registry_path)) return(NULL)
+  registry <- utils::read.csv(registry_path, stringsAsFactors = FALSE)
+  row <- registry[registry$stock_id == stock_code | registry$stock_code == stock_code, , drop = FALSE]
+  if (nrow(row) == 0L) return(NULL)
+  if (nrow(row) != 1L) stop("Ambiguous bundled stock polygon for ", stock_code)
+  archive <- file.path(dirname(registry_path), row$archive)
+  if (!file.exists(archive) || !identical(tolower(unname(tools::sha256sum(archive))), tolower(row$sha256)))
+    stop("Missing or modified bundled stock polygon for ", stock_code)
+  source <- ss3_polygon_archive(archive)
+  result <- ss3_cached_stock_area_map(stock_id = row$stock_id, registry_file = NULL,
+    geometry_file = source$path, coastline_file = coastline_file, cache_dir = cache_dir,
+    registry_layer = source$layer, coastline_layer = coastline_layer, expected_stock_name = row$stock_name)
+  result$database_stock_id <- row$stock_id
+  result$database_registry <- normalizePath(registry_path, winslash = "/")
+  result$assessment_identity <- paste(row$stock_code, row$stock_id, sep = " | ")
+  result$caption <- paste0(row$stock_name, " assessment area from the Global SS3 Database. Source polygons from ",
+    row$source, ".")
+  result
+}
+
 ss3_database_stock_area_map <- function(assessment_dir, parsed, database_root,
     cache_dir, coastline_file = NULL, coastline_layer = "ne_10m_land",
     expected_stock_name = NULL, stock_code = NULL) {
@@ -62,10 +137,21 @@ ss3_database_stock_area_map <- function(assessment_dir, parsed, database_root,
   register_file <- file.path(database_root, "relational_database", "metadata", "stock_register_144_approved.csv")
   aliases_file <- file.path(database_root, "relational_database", "metadata", "stock_aliases_144_approved.csv")
   if (!is.null(stock_code)) {
-    polygon <- ss3_explicit_stock_polygon(database_root, stock_code)
-    stock_id <- stock_code
-    stock_name <- stock_code
-    scientific_name <- NA_character_
+    register <- if (file.exists(register_file)) utils::read.csv(register_file, stringsAsFactors = FALSE)
+    row <- if (is.data.frame(register)) register[
+      (register$stock_id == stock_code | register$github_name == stock_code | register$canonical_name == stock_code) &
+        register$status == "EXACT", , drop = FALSE]
+    if (is.data.frame(row) && nrow(row) > 1L) stop("Ambiguous registered stock identity: ", stock_code)
+    if (is.data.frame(row) && nrow(row) == 1L) {
+      polygon <- ss3_registered_polygon_source(database_root, row)
+      stock_id <- row$stock_id
+      stock_name <- row$canonical_name
+      scientific_name <- row$scientific_name
+    } else {
+      polygon <- ss3_explicit_stock_polygon(database_root, stock_code)
+      stock_id <- stock_name <- stock_code
+      scientific_name <- NA_character_
+    }
     assessment_identity <- paste0(stock_code, " | identity: explicit database stock code")
     register_file <- NULL
   } else {

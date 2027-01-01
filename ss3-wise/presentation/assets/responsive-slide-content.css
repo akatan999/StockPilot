@@ -34,6 +34,59 @@
 .reveal .slides section#reference-point-comparison{display:flex!important;flex-direction:column!important;align-items:stretch!important;min-width:0!important;min-height:0!important;padding:.35rem 1rem 4.5rem!important;overflow:hidden!important}
 .reveal .slides section#reference-point-comparison .cell,.reveal .slides section#reference-point-comparison .cell-output-display,.reveal .slides section#reference-point-comparison .quarto-figure,.reveal .slides section#reference-point-comparison figure{display:flex!important;flex:1 1 0!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:0!important;width:100%!important;max-width:100%!important;height:auto!important;max-height:100%!important;overflow:hidden!important}
 .reveal .slides section#reference-point-comparison img[role=img]{flex:0 1 auto!important;width:auto!important;height:auto!important;max-width:98%!important;max-height:98%!important;object-fit:contain!important}
+/* A diagram and its caption are often one paragraph in a Quarto source.
+   Keep the approved vertical stack instead of letting the text shrink the diagram. */
+.reveal .slides #topic-architecture>section.present>p:has(>img.ss3-architecture-image) {
+  flex: 1 1 0 !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  gap: .15rem;
+}
+.reveal .slides #topic-architecture>section.present>p>img.ss3-architecture-image {
+  flex: 0 1 auto !important;
+  max-width: 97% !important;
+  max-height: 100% !important;
+  margin: 0 auto !important;
+}
+.reveal .slides #topic-architecture>section.present>p:has(>img.ss3-architecture-image)>em {
+  flex: 0 0 auto !important;
+  align-self: stretch;
+}
+.reveal .slides #topic-architecture>section.present>.caption {
+  flex: 0 0 auto;
+}
+
+/* Preserve the approved text/figure split. The grid and every figure wrapper
+   need a nonzero share of the logical slide height for percentage caps to work. */
+.reveal .slides section.topic-stack>section.present.wide-figure>.wide-figure-grid {
+  flex: 1 1 0 !important;
+  align-items: stretch !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+}
+.reveal .slides section.topic-stack>section.present.wide-figure>.wide-figure-grid>.figure-panel,
+.reveal .slides section.topic-stack>section.present.wide-figure .figure-panel :is(.cell,.cell-output-display,.cell-output-display>div,figure,figure>p) {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-height: 100% !important;
+  box-sizing: border-box !important;
+}
+.reveal .slides section.topic-stack>section.present.wide-figure .figure-panel img {
+  flex: 0 1 auto !important;
+  align-self: center;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
 /* Fixed topic navigation must not obscure slide titles on compact displays. */
 @media(max-width:1600px),(max-height:900px){.reveal .slides section.topic-stack>section.present:not(.title-slide){padding-top:2.7rem!important}}
 @media(max-width:1400px),(max-height:800px){.reveal .slides section.topic-stack>section.present:not(.title-slide){padding-top:2.7rem!important}}

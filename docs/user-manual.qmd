@@ -1,5 +1,5 @@
 ---
-title: "StockPilot v1.0 Scientific and Operational Manual"
+title: "StockPilot v1.0.1 Scientific and Operational Manual"
 author: "Prof. Massimiliano Cardinale"
 toc: true
 number-sections: true
@@ -26,11 +26,15 @@ Use fresh mode for a new assessment with a compatible SS3 executable. Use saved 
 Set the exact stock code and authorised local database root. Example configuration.
 
 ```r
-geography = list(stock_code = "pra.27.3a4a",
+geography = list(stock_code = "exact-stock-code",
                  database_root = "path/to/local/SS3-worldwide-database")
 ```
 
-The explicit stock code selects the unique `<code>/shapefiles/<code>.zip` polygon within the local checkout. The bundled Natural Earth coastline is the default. Override its path and layer together when needed. A null stock code enables automatic lookup from local metadata. A verified map appears first in the Full presentation Data window in fresh and saved workflows. Invalid or ambiguous explicit matches fail preflight.
+Stock maps for the bundled CBH, Pandalus and ICCAT yellowfin tuna examples work offline. StockPilot includes the three verified stock polygons and the Natural Earth coastline. For other stocks, set `geography$database_root` or `STOCKPILOT_SS3_DATABASE` to an authorised local checkout of the [private Global SS3 Database](https://github.com/akatan999/SS-worldwide-database). Supply its exact stock code or leave the code unset for unambiguous automatic matching.
+
+The verified map is the first slide in Data in Full, Standard and Custom. If geography cannot be resolved, StockPilot warns in the console, records the reason in the execution log, and omits the map and its menu entry. The private database is needed only for mapping stocks whose polygons are not bundled. The assessment, diagnostic, forecast and other reporting modules continue.
+
+An inaccessible database produces a warning with the database URL. A missing, ambiguous or invalid polygon produces a separate warning with the specific reason. Read `distribution-map-availability.csv` for the source, stock identity and status.
 
 # Introduction
 
@@ -125,7 +129,7 @@ For a quantity $X$, retrospective rho summarizes fractions $\frac{X_{peel,t}-X_{
 
 Virgin B0 is the native initial unfished reference. Equilibrium unfished quantities follow the saved SS3 equilibrium definition. Native Dynamic B0 follows saved annual no-fishing spawning output. Compare units and timing before using any ratio. Experimental Regulated Dynamic B0 uses the validated no-fishing counterfactual with regulated productivity inputs; it is conditional on reproducing native dynamics. Historical matched constant F targets the regulated biomass fraction, nominally 30%. An invalid reference or unsupported counterfactual can prevent matching. Native MSY and assessment-target reference points retain their separate definitions.
 
-The v1.0 seasonal regulated calculation requires one settlement area per morph and verified absence of movement. It does not reconstruct recruitment of the same morph into multiple areas or subsequent transitions between sexes. In this configuration, as in Pandalus `pra.27.3a4a`, StockPilot reports regulated Dynamic B0 and matched F30 as unavailable for an unsupported model configuration. Native Dynamic B0, native reference points and applicable fishing-impact analyses remain available separately.
+The seasonal regulated calculation requires one settlement area per morph and verified absence of movement. It does not reconstruct recruitment of the same morph into multiple areas or subsequent transitions between sexes. In this configuration, as in Pandalus `pra.27.3a4a`, StockPilot reports regulated Dynamic B0 and matched F30 as unavailable for an unsupported model configuration. Native Dynamic B0, native reference points and applicable fishing-impact analyses remain available separately.
 
 **v1.1 development.** Investigate native SS3 replay as the first option for regulated calculations with spatial recruitment allocation, multiple settlement areas, seasonal dynamics, sex transition and movement. An independent population reconstruction would require validation against native unfished numbers-at-age and spawning biomass by area before producing regulated values.
 
@@ -201,7 +205,7 @@ Keep exact source hashes, configuration, executable and package versions and log
 
 # Worked examples
 
-Use the saved-results guides for [CBH](../examples/CBH/README.md), [Pandalus](../examples/Pandalus/README.md) and [YFT](../examples/YFT/README.md). Begin with the saved review. Inspect CBH recruitment trajectories and scored retrospective quantities. Pandalus is the two-area example and models male-to-female age-specific sex transition. Use Yellowfin for seasonal and fleet-specific fits. The registered Yellowfin configuration has four seasons, 19 fleets including surveys, and one model area. Reconcile native totals only for quantities that are additive. The guides list the included components and gaps.
+Use the saved-results guides for [CBH](../examples/CBH/README.md), [Pandalus](../examples/Pandalus/README.md) and [YFT](../examples/YFT/README.md). Begin with the saved review. CBH includes five retrospective peels and 8,000 saved forecast draws over a 2025 catch bridge and two F-controlled years. Its forecasts use native MSY references and negligible fishing at absolute native apical F = 0.001. Inspect CBH recruitment trajectories and scored retrospective quantities. Pandalus is the two-area example and models male-to-female age-specific sex transition. Use Yellowfin for seasonal and fleet-specific fits. Stochastic forecasts were not generated for this saved-assessment example. The registered Yellowfin configuration has four seasons, 19 fleets including surveys, and one model area. Reconcile native totals only for quantities that are additive. The guides list the included components and gaps.
 
 # Troubleshooting
 

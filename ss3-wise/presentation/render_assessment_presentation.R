@@ -815,7 +815,7 @@ ss3_render_assessment_presentation <- function(data_file, output_dir,
   # Availability metadata may have been cached before native biological
   # panels were rendered. Resolve sex-transition availability from the final
   # figure inventory so cached figures and the reported status cannot diverge.
-  hermaphroditism <- ss3_hermaphroditism_info(parsed, biology$plots)
+  hermaphroditism <- biology$hermaphroditism %||% ss3_hermaphroditism_info(parsed, biology$plots)
   biology$unavailable <- biology$unavailable[
     !grepl("^(Sex transition is configured|Hermaphroditism configuration)",
       biology$unavailable, ignore.case = TRUE)]

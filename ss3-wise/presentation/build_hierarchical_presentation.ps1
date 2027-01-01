@@ -271,6 +271,7 @@ if ($ContentMode -ne 'Full') {
     }
     if ($slide.id -eq 'title-slide') { $include = $true; $reason = 'Title is mandatory in every mode' }
     if ($slide.id -eq 'identity') { $include = $true; $reason = 'Assessment identity and provenance are mandatory in every mode' }
+    if ($slide.id -eq 'stock-distribution') { $include = $true; $reason = 'Verified assessment geography accompanies the identity in every mode' }
     if ($include) { [void]$selectedIds.Add($slide.id) }
     $modeSelection.Add([pscustomobject]@{content_mode=$ContentMode;slide_id=$slide.id;family_id=$family;topic=$slide.section;title=$slide.title;selected=$include;reason=$reason;source_sha256=$slide.sha256})
   }
@@ -330,9 +331,24 @@ function Get-TopicKey($slide) {
 }
 $groups = [ordered]@{}
 foreach ($topic in $topics) { $groups[$topic.key] = New-Object System.Collections.Generic.List[object] }
-foreach ($slide in $slides | Select-Object -Skip 1) { $groups[(Get-TopicKey $slide)].Add($slide) }
+foreach ($slide in $slides | Select-Object -Skip 1) {
+  $key = Get-TopicKey $slide
+  if ($slide.id -eq 'stock-distribution') { $groups['data'].Insert(0, $slide) }
+  else { $groups[$key].Add($slide) }
+}
 $empty = @($topics | Where-Object { $groups[$_.key].Count -eq 0 })
 $topics = @($topics | Where-Object { $groups[$_.key].Count -gt 0 })
+# Reuse saved linear decks generated during the period when the architecture
+# template emitted only text for Population sub-model. Restore the original
+# bundled schematic at assembly without rerendering analytical content.
+$populationSlide = $groups['architecture'] | Where-Object { $_.id -eq 'population-sub-model' } | Select-Object -First 1
+if ($populationSlide -and $populationSlide.html -notmatch '(?i)<img\b') {
+  $originalDiagram = Join-Path $PSScriptRoot 'assets/architecture/ss3StructurePopulationSubModel.png'
+  $image64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($originalDiagram))
+  $figure = '<p><img role="img" class="ss3-architecture-image ss3-population-submodel-image" alt="General Stock Synthesis population sub-model schematic." src="data:image/png;base64,' + $image64 + '"><em>SS3 population sub-model schematic</em></p>'
+  $closeAt = $populationSlide.html.LastIndexOf('</section>')
+  $populationSlide.html = $populationSlide.html.Insert($closeAt, $figure)
+}
 $assigned = @($groups.Values | ForEach-Object { $_.ToArray() })
 if ($assigned.Count -ne ($slides.Count - 1)) { throw 'A source slide was omitted or duplicated.' }
 $ids = @($slides | ForEach-Object id)
@@ -451,25 +467,61 @@ $script = @'
   const topicByH = TOPIC_BY_H;
   const nav = document.getElementById("topic-navigation"), panel = document.getElementById("subtopic-panel");
   const browse = document.getElementById("browse-topics"), close = document.getElementById("close-subtopics");
-  const heading = document.getElementById("subtopic-heading"); let selectedTopic = "";
-  function showTopic(key) {
-    selectedTopic = key; heading.textContent = labels[key] + " - choose a slide";
-    nav.querySelectorAll(".subtopic-grid").forEach(g => { g.hidden = g.dataset.grid !== key; });
-    panel.hidden = false; browse.setAttribute("aria-expanded", "true");
-    nav.querySelectorAll(".topic-tab").forEach(b => { const a=b.dataset.topic===key; b.classList.toggle("is-selected",a); b.setAttribute("aria-pressed",String(a)); });
+  const heading = document.getElementById("subtopic-heading");
+  const tabs = Array.from(nav.querySelectorAll(".topic-tab"));
+  const grids = Array.from(panel.querySelectorAll(".subtopic-grid"));
+  let selectedTopic = "", panelOpener = null;
+  browse.disabled = !grids.length;
+  function showTopic(key, opener) {
+    const grid = grids.find(g => g.dataset.grid === key && g.querySelector(".subtopic-card"));
+    if (!grid) return;
+    if (Reveal.isOverview()) Reveal.toggleOverview(false);
+    selectedTopic = key;
+    panelOpener = opener;
+    heading.textContent = labels[key] + " - choose a slide";
+    grids.forEach(g => { g.hidden = g !== grid; });
+    panel.hidden = false;
+    browse.setAttribute("aria-expanded", "true");
+    tabs.forEach(b => {
+      const active = b.dataset.topic === key;
+      b.classList.toggle("is-selected", active);
+      b.setAttribute("aria-pressed", String(active));
+    });
   }
-  function hidePanel() { panel.hidden=true; browse.setAttribute("aria-expanded","false"); nav.querySelectorAll(".topic-tab").forEach(b=>b.classList.remove("is-selected")); }
+  function hidePanel(restoreFocus = false) {
+    panel.hidden = true;
+    browse.setAttribute("aria-expanded", "false");
+    tabs.forEach(b => {
+      b.classList.remove("is-selected");
+      b.setAttribute("aria-pressed", "false");
+    });
+    if (restoreFocus && panelOpener) panelOpener.focus({preventScroll: true});
+  }
   function updateCurrent(e) {
     const key=topicByH[e.indexh];
     nav.querySelectorAll(".topic-tab").forEach(b=>{const a=b.dataset.topic===key;b.classList.toggle("is-current",a);if(a)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
     nav.querySelectorAll(".subtopic-card").forEach(c=>{const a=Number(c.dataset.h)===e.indexh&&Number(c.dataset.v)===(e.indexv||0);c.classList.toggle("is-current",a);if(a)c.setAttribute("aria-current","page");else c.removeAttribute("aria-current");});
     if(key)selectedTopic=key; hidePanel();
   }
-  nav.querySelectorAll(".topic-tab").forEach(b=>b.addEventListener("click",()=>showTopic(b.dataset.topic)));
-  browse.addEventListener("click",()=>{if(panel.hidden)showTopic(selectedTopic||"architecture");else hidePanel();});
-  close.addEventListener("click",hidePanel);
-  nav.querySelectorAll(".subtopic-card").forEach(c=>c.addEventListener("click",e=>{e.preventDefault();hidePanel();Reveal.slide(Number(c.dataset.h),Number(c.dataset.v));}));
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden)hidePanel();});
+  tabs.forEach(b => b.addEventListener("click", () => showTopic(b.dataset.topic, b)));
+  browse.addEventListener("click", () => {
+    if (!panel.hidden) hidePanel(true);
+    else showTopic(selectedTopic || grids[0]?.dataset.grid, browse);
+  });
+  close.addEventListener("click", () => hidePanel(true));
+  nav.querySelectorAll(".subtopic-card").forEach(c => c.addEventListener("click", e => {
+    e.preventDefault();
+    hidePanel(true);
+    if (Reveal.isOverview()) Reveal.toggleOverview(false);
+    Reveal.slide(Number(c.dataset.h), Number(c.dataset.v));
+  }));
+  // Intercept Escape before Reveal's document listener handles it.
+  window.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || panel.hidden) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    hidePanel(true);
+  }, {capture: true});
   Reveal.on("slidechanged",updateCurrent); Reveal.on("ready",updateCurrent);
 })();
 </script>

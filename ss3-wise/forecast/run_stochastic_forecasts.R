@@ -4,6 +4,12 @@ forecast_pipeline_started <- proc.time()[["elapsed"]]
 args <- commandArgs(trailingOnly = TRUE)
 if (!length(args)) stop("Supply a resolved forecast configuration file.")
 config_file <- args[[1L]]
+mode <- if (length(args) == 1L) "run" else args[[2L]]
+if (length(args) > 2L || !mode %in% c("run", "--resume-saved", "--verify-saved"))
+  stop("Use --resume-saved or --verify-saved with the original resolved forecast configuration.")
+checkpoint_only <- mode != "run"
+verify_only <- mode == "--verify-saved"
+if (checkpoint_only) options(warn = 1L)
 cfg <- source(config_file)$value
 if (length(cfg$r_library_paths)) .libPaths(unique(c(cfg$r_library_paths, .libPaths())))
 root <- normalizePath(getwd(), winslash = "/")
@@ -24,8 +30,14 @@ if (dir.exists(out_dir) && !file.exists(file.path(out_dir, "run_status.txt"))) {
   if (has_scenario_output || length(existing) > 1L)
     stop("Stochastic output directory exists without a resumable run manifest and contains prior files; choose a fresh versioned path.")
 }
-dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-dir.create(file.path(out_dir, "plots"))
+checkpoint_draws_path <- file.path(out_dir, "stochastic_forecast_draws.rds")
+checkpoint_reports_path <- file.path(out_dir, "hessian_forecast_reports.rds")
+if (checkpoint_only && !all(file.exists(c(checkpoint_draws_path, checkpoint_reports_path))))
+  stop("Saved-only mode requires both the stochastic draws and saved Hessian reports.")
+if (!verify_only) {
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  dir.create(file.path(out_dir, "plots"), showWarnings = FALSE)
+}
 
 comparison <- read.csv(file.path(base_dir, "scenario_comparison.csv"), stringsAsFactors = FALSE)
 comparison <- comparison[order(comparison$multiplier), , drop = FALSE]
@@ -68,7 +80,8 @@ status_header <- if (file.exists(status_file)) readLines(status_file, warn = FAL
     paste("Method:", cfg$stochastic_uncertainty_method),
     paste("Simulations:", cfg$stochastic_simulations), paste("Seed:", cfg$stochastic_seed),
     "Common random numbers: same seed supplied for every scenario")
-writeLines(c(status_header, paste("Resumed:", Sys.time())), status_file)
+if (!verify_only) writeLines(c(status_header, paste("Resumed:", Sys.time())), status_file)
+append_status <- function(...) if (!verify_only) cat(..., file = status_file, append = TRUE)
 reports <- list()
 run_manifest <- list()
 apical_input_manifest <- list()
@@ -147,9 +160,11 @@ for (i in seq_len(nrow(comparison))) {
     forecast_inputs = list(deterministic_forecast = deterministic_input_hash,
       covariance_forecast = covariance_input_hash))
   cat("\nScenario ", key, " (", label, ")\n", sep = "")
-  cat(paste("Started scenario", key, "at", Sys.time()), "\n", file = status_file, append = TRUE)
+  append_status(paste("Checking scenario", key, "at", Sys.time()), "\n")
   execution_status <- "reused"
   native_reuse_source <- NA_character_
+  if (checkpoint_only && !all(file.exists(file.path(run_dir, c("Forecast-report.sso", "covar.sso")))))
+    stop("Saved-only mode will not launch SS3. Missing native outputs for scenario ", key, ".")
   if (dir.exists(run_dir) && file.exists(file.path(run_dir, "Forecast-report.sso")) &&
       file.exists(file.path(run_dir, "covar.sso"))) {
     cache_check <- forecast_cache_validate_scenario(cache_provenance, run_dir)
@@ -218,6 +233,15 @@ for (i in seq_len(nrow(comparison))) {
     schedule = schedule, execution_status = execution_status)
 }
 
+if (checkpoint_only) {
+  dirs <- vapply(scenario_plans, `[[`, character(1), "run_dir")
+  jobs <- lapply(scenario_plans, function(plan) list(source = model_dir,
+    parameter = parameter_file, executable = executable_file, input = plan$forecast_file))
+  replay_check <- forecast_execute_ss3_scenarios(dirs, workers = forecast_workers,
+    hessian = TRUE, saved_stages = jobs)
+  cat(length(replay_check$results), " native covariance checkpoints verified with ",
+    replay_check$workers_used, " clean worker processes; zero SS3 executions.\n", sep = "")
+}
 forecast_execution_batch <- NULL
 scenario_execution_by_dir <- list()
 if (length(scenario_run_dirs)) {
@@ -255,19 +279,10 @@ for (label in names(scenario_plans)) {
     report$endyr + cfg$forecast_horizon), each = 3L))
   if (any(!req %in% q$Label)) stop("Forecast derived quantities are missing in scenario ", key)
   reports[[label]] <- report
-  annual_f <- numeric()
-  if (is.data.frame(report$annual_time_series) &&
-      all(c("F_std", "year") %in% names(report$annual_time_series))) {
-    annual_f <- report$annual_time_series$F_std[
-      report$annual_time_series$year == report$endyr + 2L]
-  }
-  if (length(annual_f) != 1L || !is.finite(annual_f)) {
-    fq <- report$derived_quants[report$derived_quants$Label == paste0("F_", report$endyr + 2L), , drop = FALSE]
-    annual_f <- if (nrow(fq) == 1L) as.numeric(fq$Value[[1L]]) else NA_real_
-  }
-  if (length(annual_f) != 1L || !is.finite(annual_f))
-    stop("The realized option-5 reported F is unavailable for scenario ", key)
-  comparison$realized_reported_F_advice[match(label, comparison$scenario_label)] <- annual_f
+  # Preserve the point comparison and attach the covariance run's native metrics separately.
+  at <- match(label, comparison$scenario_label)
+  starter_f <- forecast_annual_f_std(file.path(run_dir, "Report.sso"))
+  comparison$covariance_F_std_advice[at] <- starter_f$F_std[match(report$endyr + 2L, starter_f$year)]
 
   # Check the copied inputs and realised native seasonal F independently.
   base_run_file <- file.path(base_run, "forecast.ss")
@@ -277,24 +292,28 @@ for (label in names(scenario_plans)) {
   if (!forecast_stage_valid(run_dir, model_dir, parameter_file, executable_file, base_run_file))
     stop("Missing or incompatible fixed-parameter replay evidence for ", key)
   apical_rows <- forecast_check_prescribed_apical_F(file.path(run_dir, "Forecast-report.sso"),
-    plan$schedule)
+    plan$schedule, populations = seq_len(as.integer(report$nareas)),
+    seasons = seq_len(as.integer(report$nseasons)),
+    years = seq.int(report$endyr + 1L, max(plan$schedule$year)))
   apical_rows$basis <- 99L
   apical_rows$scenario_label <- label
   apical_rows$selected_reported_F_reference <- reference_F
   apical_rows$requested_reported_F <- row$requested_reported_F
-  write.csv(apical_rows, file.path(run_dir, "native-apical-F-validation.csv"), row.names = FALSE)
+  if (!checkpoint_only) write.csv(apical_rows, file.path(run_dir, "native-apical-F-validation.csv"), row.names = FALSE)
   if (any(!apical_rows$accepted))
     stop("Covariance native F-controlled seasonal apical F validation failed for ", key, ".")
   apical_input_manifest[[label]] <- apical_rows
   check <- forecast_compare_saved_history(source_model, report, report$endyr, cfg$history_tolerance_relative)
-  write.csv(check, file.path(run_dir, "historical_reproduction_check.csv"), row.names=FALSE)
-  write.csv(forecast_compare_saved_f_at_age(source_model, report, report$endyr, cfg$history_tolerance_relative),
-    file.path(run_dir,"F_at_age_reproduction_check.csv"), row.names=FALSE)
+  f_at_age_check <- forecast_compare_saved_f_at_age(source_model, report, report$endyr, cfg$history_tolerance_relative)
+  if (!checkpoint_only) {
+    write.csv(check, file.path(run_dir, "historical_reproduction_check.csv"), row.names=FALSE)
+    write.csv(f_at_age_check, file.path(run_dir,"F_at_age_reproduction_check.csv"), row.names=FALSE)
+  }
   baseline_report <- forecast_read_saved_model(base_run, covar = FALSE)
   historical_check <- forecast_compare_saved_history(baseline_report, report,
     end_year = report$endyr + cfg$forecast_horizon,
     tolerance = cfg$history_tolerance_relative)
-  write.csv(historical_check[historical_check$year > report$endyr, , drop = FALSE],
+  if (!checkpoint_only) write.csv(historical_check[historical_check$year > report$endyr, , drop = FALSE],
     file.path(run_dir, "point-covariance-forecast-check.csv"), row.names = FALSE)
   max_diff <- max(historical_check$relative_difference, na.rm = TRUE)
   if (!is.finite(max_diff) || max_diff > cfg$history_tolerance_relative) {
@@ -312,6 +331,7 @@ for (label in names(scenario_plans)) {
       any(abs(as.matrix(point_loop[-1L]) - as.matrix(cov_loop[-1L])) /
         pmax(1, abs(as.matrix(point_loop[-1L]))) > cfg$history_tolerance_relative))
     stop("Point and covariance native loop-3 estimates differ or lack forecast years for ", key, ".")
+  comparison$covariance_ann_F_advice[at] <- cov_loop$ann_F[match(report$endyr + 2L, cov_loop$year)]
   needed <- q[q$Label %in% c(paste0("SSB_", forecast_years),
     paste0("Recr_", forecast_years), paste0("F_", forecast_years)), , drop = FALSE]
   ssb_sd_ok <- all(paste0("SSB_", forecast_years) %in% needed$Label) &&
@@ -336,17 +356,19 @@ for (label in names(scenario_plans)) {
     R_surrounding_seconds = max(0, scenario_elapsed - ss3_seconds),
     detail = "Scenario wall time minus system2-measured SS3 subprocess time.",
     stringsAsFactors = FALSE)
-  cat(paste("Completed scenario", key, "CoVar rows", nrow(report$CoVar),
-    "max point difference", format(max_diff, scientific = TRUE)), "\n", file = status_file, append = TRUE)
+  append_status(paste("Completed scenario", key, "CoVar rows", nrow(report$CoVar),
+    "max point difference", format(max_diff, scientific = TRUE)), "\n")
 }
 
 if (length(reports) != length(cfg$multipliers)) stop("Not all approved scenarios were executed.")
-saveRDS(reports, file.path(out_dir, "hessian_forecast_reports.rds"))
-write.csv(do.call(rbind, run_manifest), file.path(out_dir, "scenario_run_validation.csv"), row.names = FALSE)
-write.csv(do.call(rbind, apical_input_manifest), file.path(out_dir,
-  "applied_forecast_apical_F_inputs.csv"), row.names = FALSE)
-write.csv(comparison, file.path(out_dir, "technical_scenario_inputs.csv"), row.names = FALSE)
-writeLines(control_manifest, file.path(out_dir, "native_forecast_controls.txt"))
+if (!checkpoint_only) {
+  saveRDS(reports, checkpoint_reports_path)
+  write.csv(do.call(rbind, run_manifest), file.path(out_dir, "scenario_run_validation.csv"), row.names = FALSE)
+  write.csv(do.call(rbind, apical_input_manifest), file.path(out_dir,
+    "applied_forecast_apical_F_inputs.csv"), row.names = FALSE)
+  write.csv(comparison, file.path(out_dir, "technical_scenario_inputs.csv"), row.names = FALSE)
+  writeLines(control_manifest, file.path(out_dir, "native_forecast_controls.txt"))
+}
 
 common_endyr <- min(vapply(reports, function(x) x$endyr, 1))
 common_startyr <- max(min(vapply(reports, `[[`, 1, "startyr")),
@@ -357,14 +379,18 @@ if (sampler_basis == "REGULATED_F30") sampler_basis <- toupper(cfg$ssb_reference
 F_reference <- switch(sampler_basis, MSY = "MSY",
   REGULATED_B30 = "MSY", TARGET = "Btgt", SPR = "SPR",
   stop("Unsupported stochastic F reference basis."))
-fixed_references <- list(
-  Ftgt = if (!is.null(source_F$apical_F)) reference_F,
-  Btgt = if (identical(toupper(cfg$ssb_reference_point_basis), "REGULATED_B30")) reference_B$SSB)
-fixed_references <- Filter(Negate(is.null), fixed_references)
+
 stage_started <- proc.time()[["elapsed"]]
-stochastic <- forecast_mvn_scenario_stocks(reports,
+stochastic <- if (checkpoint_only) {
+  saved <- readRDS(checkpoint_draws_path)
+  forecast_validate_saved_draw_checkpoint(saved, reports, readRDS(checkpoint_reports_path),
+    simulation_years, cfg$stochastic_simulations, cfg$stochastic_seed, reference_B, source_F)
+  saved
+} else forecast_mvn_scenario_stocks(reports,
   simulations = cfg$stochastic_simulations, seed = cfg$stochastic_seed,
-  F_reference = F_reference, years = simulation_years, fixed_references = fixed_references)
+  F_reference = F_reference, years = simulation_years,
+  reference_B = reference_B, reference_F = source_F,
+  reference_aliases = forecast_msy_aliases(file.path(model_dir, "forecast.ss"), source_model))
 {
   expected_years <- seq.int(common_endyr + 1L, common_endyr + cfg$forecast_horizon)
   expected_ids <- seq_len(cfg$stochastic_simulations)
@@ -387,14 +413,21 @@ stochastic <- forecast_mvn_scenario_stocks(reports,
     }
   }
   reported_F_checks <- do.call(rbind, reported_F_checks)
-  write.csv(reported_F_checks, file.path(out_dir, "reported-F-validation.csv"), row.names = FALSE)
+  if (!checkpoint_only) write.csv(reported_F_checks, file.path(out_dir, "reported-F-validation.csv"), row.names = FALSE)
   if (any(!reported_F_checks$accepted))
     stop("Forecast tables and Kobe use an incompatible annual reported F definition. See reported-F-validation.csv.")
 }
-saveRDS(stochastic, file.path(out_dir, "stochastic_forecast_draws.rds"))
+reference_notes <- forecast_reference_treatment_notes(stochastic)
+if (verify_only) {
+  cat("Saved draws, iteration pairing and annual F checks passed.\n",
+    paste(reference_notes, collapse = "\n"), "\n", sep = "")
+  quit(save = "no", status = 0L)
+}
+if (!checkpoint_only) saveRDS(stochastic, checkpoint_draws_path)
 forecast_timing_rows[[length(forecast_timing_rows) + 1L]] <- data.frame(
   component = "stochastic_joint_uncertainty_calculation", item = "all scenarios",
-  status = "calculated", seconds = unname(proc.time()[["elapsed"]] - stage_started),
+  status = if (checkpoint_only) "reused" else "calculated",
+  seconds = unname(proc.time()[["elapsed"]] - stage_started),
   ss3_executable_seconds = NA_real_, R_surrounding_seconds = NA_real_,
   detail = "ss3diags2 MVLN draws and forecast stocks; no SS3 process execution in this stage.",
   stringsAsFactors = FALSE)
@@ -515,7 +548,8 @@ comparison_figures <- forecast_mvn_comparison_figures(stochastic, comparison,
   probs = cfg$stochastic_interval)
 kobe <- forecast_mvn_kobe_figure(stochastic, template$endyr + 1L,
   scenario_labels = scenario_plot_labels, reference_F_label = refF_label,
-  reference_SSB_label = if (length(fixed_references)) refB_label else "assessment Btarget",
+  reference_SSB_label = refB_label,
+  reference_SSB_value = refB$SSB, reference_F_value = refF$F,
   probs = cfg$stochastic_interval)
 
 ggplot2::ggsave(file.path(out_dir, "plots", "historical_projected_four_panel.png"),
@@ -560,7 +594,7 @@ writeLines(c(
   paste("Available Blim/Btrigger metadata:", paste(available_rp, collapse = ", ")),
   paste("Selected F reference:", refF$F_name, "=", refF$F, cfg$f_units),
   paste("Selected SSB denominator:", refB$SSB_name, "=", refB$SSB, cfg$ssb_units),
-  if (length(fixed_references)) "Experimental regulated references are fixed across draws; uncertainty in those references is not propagated.",
+  reference_notes,
   msy_note,
   paste0("Saved forecast.ss inputs specify a fixed-catch bridge in ", template$endyr + 1L,
     " and F-controlled years from ", template$endyr + 2L, " through ", template$endyr + cfg$forecast_horizon, "."),
@@ -575,7 +609,7 @@ writeLines(capture.output(str(list(
 forecast_timing_rows[[length(forecast_timing_rows) + 1L]] <- data.frame(
   component = "stochastic_forecast_pipeline_total", item = cfg$stock_name, status = "completed",
   seconds = unname(proc.time()[["elapsed"]] - forecast_pipeline_started),
-  ss3_executable_seconds = sum(vapply(run_manifest, function(x) {
+  ss3_executable_seconds = if (checkpoint_only) 0 else sum(vapply(run_manifest, function(x) {
     f <- file.path(x$run_dir, "ss3-subprocess-timing.csv")
     if (file.exists(f)) as.numeric(utils::read.csv(f)$seconds[1L]) else 0
   }, numeric(1))), R_surrounding_seconds = NA_real_,
@@ -583,4 +617,5 @@ forecast_timing_rows[[length(forecast_timing_rows) + 1L]] <- data.frame(
   stringsAsFactors = FALSE)
 utils::write.csv(do.call(rbind, forecast_timing_rows),
   file.path(out_dir, "forecast-component-timing.csv"), row.names = FALSE, na = "")
+append_status("Stochastic reporting complete. SS3 runs in this invocation: ", length(scenario_run_dirs), "\n", sep = "")
 cat("Stochastic forecast outputs written to ", out_dir, "\n")

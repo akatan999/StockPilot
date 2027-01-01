@@ -97,7 +97,8 @@ ss3_model_architecture_markdown <- function(asset_dir, from_dir, image_width = N
       image(asset_names[2L], if (presentation) "SS3 population sub-model schematic" else "Supplied illustration of the Stock Synthesis population sub-model",
         if (presentation) "ss3-population-submodel-image" else NULL,
         if (presentation) "General Stock Synthesis population sub-model schematic." else NULL),
-      "*The illustration is a general SS3 schematic; the assessment-specific biological assumptions are described in the Population Biology section.*", ""),
+      if (presentation) "*SS3 population sub-model schematic*" else
+        "*The illustration is a general SS3 schematic; the assessment-specific biological assumptions are described in the Population Biology section.*", ""),
     c(paste(heading, "Observation sub-model"), "",
       "The observation sub-model maps population quantities to expected catches, indices and composition observations. The represented observation types vary with the data available to the selected assessment.",
       "",
@@ -146,8 +147,7 @@ ss3_model_architecture_markdown <- function(asset_dir, from_dir, image_width = N
     sections <- c(sections, supplied_examples)
   }
   if (presentation) {
-    sections[[2L]][2L] <- ""
-    sections[[2L]] <- sections[[2L]][1:3]
+    # Retain the approved bundled population schematic in presentation output.
     sections <- lapply(sections, function(lines)
       c(lines[1L], "", lines[2L], "", lines[3:length(lines)], ""))
     sections[[2L]][1L] <- paste0(sections[[2L]][1L], " {.population-submodel-slide}")

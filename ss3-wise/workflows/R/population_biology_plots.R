@@ -19,24 +19,37 @@ ss3_hermaphroditism_info <- function(parsed, plot_table = NULL) {
     reason = reason, parameters = data.frame())
   input_dir <- parsed$inputs$dir %||% ""
   control_file <- parsed$Control_File %||% ""
-  if (!nzchar(input_dir) || !nzchar(control_file) || !requireNamespace("r4ss", quietly = TRUE))
-    return(unavailable("Hermaphroditism configuration could not be read from saved assessment inputs."))
   control_path <- file.path(input_dir, control_file)
-  if (!file.exists(control_path))
-    return(unavailable("Hermaphroditism was not classified because its configured control file is unavailable."))
-  control <- tryCatch(r4ss::SS_readctl(file = control_path, verbose = FALSE), error = identity)
-  if (inherits(control, "error") || length(control$hermaphroditism_option) != 1L ||
-      !is.finite(suppressWarnings(as.numeric(control$hermaphroditism_option))))
-    return(unavailable("Hermaphroditism control option could not be parsed by r4ss."))
-  option <- as.integer(control$hermaphroditism_option)
+  control <- if (nzchar(input_dir) && nzchar(control_file) && file.exists(control_path) &&
+      requireNamespace("r4ss", quietly = TRUE))
+    tryCatch(r4ss::SS_readctl(file = control_path, verbose = FALSE), error = function(e) NULL) else NULL
+  option <- suppressWarnings(as.integer(control$hermaphroditism_option))
+  source <- "SS3 control file"
+  if (length(option) != 1L || is.na(option)) {
+    # Native r4ss subplots 31 and 32 use the saved endgrowth schedules.
+    # Herma_Trans is populated for the originating sex. Zero is a valid rate.
+    growth <- parsed$endgrowth
+    if (!is.data.frame(growth) || !nrow(growth))
+      return(unavailable("Neither the original control file nor the saved endgrowth schedule establishes sex-transition applicability."))
+    if (!"Herma_Trans" %in% names(growth))
+      return(list(status = "not_applicable", enabled = FALSE,
+        reason = "The saved SS3 endgrowth schedule contains no sex-transition field.", parameters = data.frame()))
+    rates <- suppressWarnings(as.numeric(growth$Herma_Trans))
+    contributing_sexes <- unique(growth$Sex[is.finite(rates) & rates >= 0 & rates <= 1])
+    if (length(contributing_sexes) != 1L || !isTRUE(contributing_sexes %in% c(1L, 2L)))
+      return(unavailable("The saved endgrowth schedule does not identify a unique originating sex."))
+    option <- if (contributing_sexes == 1L) 1L else -1L
+    source <- "SS3 endgrowth Herma_Trans and Sex"
+  }
   if (option == 0L) return(list(status = "not_applicable", enabled = FALSE,
     reason = "The saved SS3 control file specifies no sex transition.", parameters = data.frame()))
   if (!option %in% c(-1L, 1L)) return(unavailable("The saved SS3 control file contains an unsupported hermaphroditism option."))
   season_age <- suppressWarnings(as.numeric(control$Herm_season))
-  if (length(season_age) != 1L || !is.finite(season_age))
-    return(unavailable("Sex transition is enabled, but its season and first age could not be parsed."))
-  season_code <- trunc(season_age)
-  first_age <- as.integer(round(abs(season_age - season_code) * 10))
+  season_known <- length(season_age) == 1L && is.finite(season_age)
+  season_code <- if (season_known) trunc(season_age) else NA_integer_
+  season <- if (!season_known) "not recorded in the saved schedule" else
+    if (season_code == -1L) "all seasons" else as.character(season_code)
+  first_age <- if (season_known) as.integer(round(abs(season_age - season_code) * 10)) else NA_integer_
   p <- parsed$parameters
   wanted <- c("Herm_Infl_age", "Herm_stdev", "Herm_asymptote")
   parameter_names <- c(Herm_Infl_age = "Transition inflection age",
@@ -63,12 +76,12 @@ ss3_hermaphroditism_info <- function(parsed, plot_table = NULL) {
   if (!subplot_ok) return(list(status = "applicable_but_unavailable", enabled = TRUE,
     reason = paste0("Sex transition is configured (", direction,
       "), but the native r4ss transition curve is absent from saved output."), direction = direction,
-    scale = "age", season = if (season_code == -1L) "all seasons" else as.character(season_code),
+    scale = "age", season = season, configuration_source = source,
     first_age = first_age, parameters = parameters))
   list(status = "available", enabled = TRUE, reason = "Native r4ss sex-transition curve is available.",
-    direction = direction, scale = "age", season = if (season_code == -1L) "all seasons" else as.character(season_code),
+    direction = direction, scale = "age", season = season, configuration_source = source,
     first_age = first_age, parameters = parameters,
-    male_spawning_output_fraction = suppressWarnings(as.numeric(control$Herm_MalesInSSB)))
+    male_spawning_output_fraction = suppressWarnings(as.numeric(control$Herm_MalesInSSB %||% NA_real_)))
 }
 
 ss3_select_population_biology_figures <- function(plots, hermaphroditism = NULL) {
@@ -741,8 +754,8 @@ ss3_prepare_population_biology <- function(parsed, ss3_version, output_dir) {
   plot_table <- if (length(plots)) do.call(rbind, plots) else data.frame()
   hermaphroditism <- ss3_hermaphroditism_info(parsed, plot_table)
   if (isTRUE(hermaphroditism$enabled) && !herm_axis_corrected) {
-    hermaphroditism$status <- "applicable_but_unavailable"
-    hermaphroditism$reason <- "Sex transition is configured, but its age-axis label could not be verified using the native plotter."
+    hermaphroditism$status <- "calculation_error"
+    hermaphroditism$reason <- "Sex transition is applicable, but rendering the native plot with its age axis failed."
   }
   if (isTRUE(hermaphroditism$enabled) && identical(hermaphroditism$status, "available")) {
     transition <- plot_table$native_function == "r4ss::SSplotBiology" & plot_table$subplot == "31"
@@ -926,8 +939,10 @@ ss3_population_biology_markdown <- function(parsed, ss3_version, plot_table,
           }, character(1)), collapse = "; ")
         } else "Transition parameters were not available in the saved parameter table."
         male_fraction <- info$male_spawning_output_fraction
-        details <- paste0("Transition is applied from age ", info$first_age, " in ", info$season,
-          ". The model has ", parsed$nareas, " areas and ", parsed$N_bio_patterns,
+        onset <- if (is.finite(info$first_age))
+          paste0("Transition is applied from age ", info$first_age, " in ", info$season, ".") else
+          "The onset age and season are unavailable in the saved schedule."
+        details <- paste0(onset, " The model has ", parsed$nareas, " areas and ", parsed$N_bio_patterns,
           " biological pattern(s); the native transition curve is the configured age schedule. ",
           "The accompanying female-fraction panel is for the terminal assessment year and keeps areas separate. ",
           "Parameters: ", parameter_text,

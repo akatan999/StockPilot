@@ -1,0 +1,4 @@
+"example","stock_id","stock_code","stock_name","archive","sha256","source","source_url","database_commit","source_path"
+"CBH","S098","her.27.25-2932","Central Baltic herring","examples/S098.zip","0B8F86580178882AF27379D4202A552E7F49546DA4893B25A7FA8D6AA46AE6E5","ICES","https://gis.ices.dk/","8492eeba05ba855cdb0da7a18e9777ee896f36f4","her.27.25-2932/shapefiles/her.27.25-2932.zip"
+"Pandalus","S052","pra.27.3a4a","Northern shrimp","examples/S052.zip","159D4FFEB2FBC20941D50A88AB4353459CC55A1E07C5B2A059212A705A857A6B","ICES","https://gis.ices.dk/","8492eeba05ba855cdb0da7a18e9777ee896f36f4","pra.27.3a4a/shapefiles/pra.27.3a4a.zip"
+"YFT","S137","Yellowfin tuna ICCAT","ICCAT Atlantic yellowfin tuna","examples/S137.zip","235A3F712C0C8DCE485803E62CCB828B83B8F0AA8715E33DE946155D1D28182D","ICCAT (CC BY-NC-SA 4.0 IGO)","https://www.iccat.int/en/gis.html","8492eeba05ba855cdb0da7a18e9777ee896f36f4","Yellowfin tuna ICCAT/shapefiles/Yellowfin tuna ICCAT.zip"

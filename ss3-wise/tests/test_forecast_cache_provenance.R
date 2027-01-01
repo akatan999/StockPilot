@@ -67,10 +67,17 @@ writeLines("#V3.30.20.00; generated", file.path(snapshot_dir, "starter.ss_new"))
 writeLines("#V3.30.20.00; generated", file.path(snapshot_dir, "control.ss_new"))
 writeLines("#V3.30.20.00; generated", file.path(snapshot_dir, "Report.sso"))
 effective <- forecast_effective_starter(snapshot_dir)
-stopifnot(basename(effective$path) == "starter.ss_new",
-  identical(effective$ss3_version, "V3.30.20.00"))
-writeLines("#V3.30.25.01; mismatched", file.path(snapshot_dir, "control.ss_new"))
-mismatch <- tryCatch(forecast_effective_starter(snapshot_dir), error = function(e) conditionMessage(e))
+stopifnot(basename(effective$path) == "starter.ss",
+  identical(effective$kind, "original starter.ss"))
+fallback_dir <- file.path(snapshot_dir, "generated-only")
+dir.create(fallback_dir)
+fallback_files <- c("starter.ss_new", "control.ss_new", "Report.sso")
+stopifnot(all(file.copy(file.path(snapshot_dir, fallback_files), fallback_dir)))
+fallback <- forecast_effective_starter(fallback_dir)
+stopifnot(basename(fallback$path) == "starter.ss_new",
+  identical(fallback$ss3_version, "V3.30.20.00"))
+writeLines("#V3.30.25.01; mismatched", file.path(fallback_dir, "control.ss_new"))
+mismatch <- tryCatch(forecast_effective_starter(fallback_dir), error = function(e) conditionMessage(e))
 stopifnot(is.character(mismatch), grepl("do not identify one matching SS3 version", mismatch, fixed = TRUE))
 writeLines(c("4 #_Nforecastyrs", "0 # marker"), file.path(snapshot_dir, "forecast.ss_new"))
 horizon <- forecast_parameter_schema_horizon(snapshot_dir, 3L)
@@ -83,7 +90,8 @@ rep_path <- file.path(snapshot_dir, "saved-report.sso")
 writeLines("# Number of parameters = 17 Objective function value = 123.456789 Maximum gradient component = 0.0001", par_path)
 writeLines("LIKELIHOOD report:2 123.45\nNumber_of_parameters: 31", rep_path)
 par_check <- forecast_validate_parameter_provenance(par_path, rep_path)
-stopifnot(par_check$parameter_count == 17L, par_check$report_parameter_count == 31L,
+stopifnot(par_check$parameter_count == 17L, par_check$report_total_parameter_rows == 31L,
+  is.na(par_check$report_active_parameter_count),
   abs(par_check$absolute_objective_difference - 0.006789) < 1e-8)
 writeLines("# Number of parameters = 17 Objective function value = 150.0 Maximum gradient component = 0.0001", par_path)
 stale_par <- tryCatch(forecast_validate_parameter_provenance(par_path, rep_path),

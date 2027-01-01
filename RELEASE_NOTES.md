@@ -1,4 +1,14 @@
-# StockPilot v1.0
+# StockPilot release notes
+
+## v1.0.1
+
+The three public examples use verified bundled assessment polygons and the bundled coastline. Saved presentations and reports for these examples can be generated without access to the private Global SS3 Database. For other assessments, the verified map is included when available. If geography cannot be resolved, StockPilot logs the reason and omits the map and its navigation entry.
+
+The definitive CBH production bundle includes five retrospective peels, eight scenarios, 1,000 draws per scenario, native MSY references, a 75,236-tonne bridge in 2025, and F-controlled years 2026–2027. Nominal zero uses absolute native apical F = 0.001. Pandalus retains its accepted forecasts and sex-transition figures. Stochastic forecasts were not generated for the saved Yellowfin example. DPS remains an internal regression case.
+
+This release reconciles the native spawning biomass blocks for multi-area fishing impact, preserves the distinction between native apical and reported F, and reports paired reference-point treatment and fixed fallback in Kobe outputs. It validates fitted parameter provenance and saved parallel forecast stages and restores architecture scaling, navigation, and applicable biology figures. The forecast preserves the existing joint covariance method. Future recruitment innovations and catch implementation error are outside its scope.
+
+## v1.0
 
 **Prof. Massimiliano Cardinale**
 

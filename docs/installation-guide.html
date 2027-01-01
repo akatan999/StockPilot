@@ -8,7 +8,7 @@
 
 <meta name="author" content="Prof. Massimiliano Cardinale">
 
-<title>StockPilot v1.0 Installation Guide</title>
+<title>StockPilot v1.0.1 Installation Guide</title>
 <style>
 
 span.smallcaps{font-variant: small-caps;}
@@ -2223,7 +2223,7 @@ vertical-align: -.125em;
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">StockPilot v1.0 Installation Guide</h1>
+<h1 class="title">StockPilot v1.0.1 Installation Guide</h1>
 </div>
 
 
@@ -2266,8 +2266,9 @@ vertical-align: -.125em;
 </section>
 <section id="geography-and-examples" class="level1" data-number="4">
 <h1 data-number="4"><span class="header-section-number">4</span> Geography and examples</h1>
-<p>Set <code>geography = list(stock_code = &quot;pra.27.3a4a&quot;, database_root = &quot;path/to/local/database&quot;)</code> for direct lookup of <code>pra.27.3a4a/shapefiles/pra.27.3a4a.zip</code> in the <a href="https://github.com/akatan999/ss3-worldwide">SS3 Worldwide Database</a>. The bundled Natural Earth coastline is used unless you configure <code>coastline_file</code> and the matching layer. Set the code to <code>NULL</code> for the optional automatic lookup, which requires an unambiguous fit. A verified map appears first in the Full presentation Data window.</p>
-<p>The three saved examples do not require SS3. Follow the <a href="../examples/CBH/README.md">CBH</a>, <a href="../examples/Pandalus/README.md">Pandalus</a> or <a href="../examples/YFT/README.md">YFT</a> guide. Original assessment inputs and stock polygon archives are retrieved separately where authorised. See <a href="../ASSET_RIGHTS.md">asset rights</a> for applicable notices and source-data requirements.</p>
+<p>Stock maps for the bundled CBH, Pandalus and ICCAT yellowfin tuna examples work offline. StockPilot includes the three verified stock polygons and the Natural Earth coastline. For other stocks, set <code>geography$database_root</code> or <code>STOCKPILOT_SS3_DATABASE</code> to an authorised local checkout of the <a href="https://github.com/akatan999/SS-worldwide-database">private Global SS3 Database</a>. Supply its exact stock code or leave the code unset for unambiguous automatic matching.</p>
+<p>The verified map is the first slide in Data in Full, Standard and Custom. If geography cannot be resolved, StockPilot warns in the console, records the reason in the execution log, and omits the map and its menu entry. The private database is needed only for mapping stocks whose polygons are not bundled. The assessment, diagnostic, forecast and other reporting modules continue.</p>
+<p>The three saved examples do not require SS3. CBH includes the definitive five-peel assessment review and eight scenarios with 1,000 saved draws each. Pandalus reuses its accepted forecast bundle. Stochastic forecasts were not generated for the saved Yellowfin example. Follow the <a href="../examples/CBH/README.md">CBH</a>, <a href="../examples/Pandalus/README.md">Pandalus</a> or <a href="../examples/YFT/README.md">YFT</a> guide. Original assessment inputs are retrieved separately where authorised. See <a href="../ASSET_RIGHTS.md">asset rights</a> for applicable notices and source-data requirements.</p>
 </section>
 <section id="forecast-and-output-checks" class="level1" data-number="5">
 <h1 data-number="5"><span class="header-section-number">5</span> Forecast and output checks</h1>

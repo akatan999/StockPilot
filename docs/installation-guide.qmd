@@ -1,5 +1,5 @@
 ---
-title: "StockPilot v1.0 Installation Guide"
+title: "StockPilot v1.0.1 Installation Guide"
 author: "Prof. Massimiliano Cardinale"
 toc: true
 number-sections: true
@@ -36,9 +36,11 @@ The owner tested fresh Pandalus end to end and completed an independent installa
 
 # Geography and examples
 
-Set `geography = list(stock_code = "pra.27.3a4a", database_root = "path/to/local/database")` for direct lookup of `pra.27.3a4a/shapefiles/pra.27.3a4a.zip` in the [SS3 Worldwide Database](https://github.com/akatan999/ss3-worldwide). The bundled Natural Earth coastline is used unless you configure `coastline_file` and the matching layer. Set the code to `NULL` for the optional automatic lookup, which requires an unambiguous fit. A verified map appears first in the Full presentation Data window.
+Stock maps for the bundled CBH, Pandalus and ICCAT yellowfin tuna examples work offline. StockPilot includes the three verified stock polygons and the Natural Earth coastline. For other stocks, set `geography$database_root` or `STOCKPILOT_SS3_DATABASE` to an authorised local checkout of the [private Global SS3 Database](https://github.com/akatan999/SS-worldwide-database). Supply its exact stock code or leave the code unset for unambiguous automatic matching.
 
-The three saved examples do not require SS3. Follow the [CBH](../examples/CBH/README.md), [Pandalus](../examples/Pandalus/README.md) or [YFT](../examples/YFT/README.md) guide. Original assessment inputs and stock polygon archives are retrieved separately where authorised. See [asset rights](../ASSET_RIGHTS.md) for applicable notices and source-data requirements.
+The verified map is the first slide in Data in Full, Standard and Custom. If geography cannot be resolved, StockPilot warns in the console, records the reason in the execution log, and omits the map and its menu entry. The private database is needed only for mapping stocks whose polygons are not bundled. The assessment, diagnostic, forecast and other reporting modules continue.
+
+The three saved examples do not require SS3. CBH includes the definitive five-peel assessment review and eight scenarios with 1,000 saved draws each. Pandalus reuses its accepted forecast bundle. Stochastic forecasts were not generated for the saved Yellowfin example. Follow the [CBH](../examples/CBH/README.md), [Pandalus](../examples/Pandalus/README.md) or [YFT](../examples/YFT/README.md) guide. Original assessment inputs are retrieved separately where authorised. See [asset rights](../ASSET_RIGHTS.md) for applicable notices and source-data requirements.
 
 # Forecast and output checks
 

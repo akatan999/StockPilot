@@ -1,4 +1,4 @@
-# StockPilot v1.0
+# StockPilot v1.0.1
 
 **Prof. Massimiliano Cardinale**
 
@@ -31,7 +31,7 @@ example_modules <- c("presentation", "report")
 source("config/run-example.R")
 ```
 
-This produces modular HTML and HTML/Word reports. Optional maps use an exact stock code and a local checkout of the [SS3 Worldwide Database](https://github.com/akatan999/ss3-worldwide). See the example guides for source identities and limitations.
+This produces modular HTML and HTML/Word reports. The three examples include their verified stock-area maps. For other stocks, configure an authorised local database checkout as described in the installation guide. The CBH example includes the definitive five-peel production results and 8,000 saved forecast draws. Pandalus includes its accepted stochastic forecast. Stochastic forecasts were not generated for the saved Yellowfin example.
 
 ## Release and support
 

@@ -1,5 +1,5 @@
 #C file created using an r4ss function
-#C file write time: 2026-12-26  19:36:43
+#C file write time: 2027-01-01  07:11:46
 #
 1 #_benchmarks
 3 #_MSY
@@ -9,7 +9,7 @@
 -9 0 -9 0 -9 0 -999 0 -999 0
 1 #_Bmark_relF_Basis
 5 #_Forecast
-5 #_Nforecastyrs
+3 #_Nforecastyrs
 1 #_F_scalar
 #_Fcast_years:  beg_selex, end_selex, beg_relF, end_relF, beg_recruits, end_recruits (enter actual year, or values of 0 or -integer to be rel. endyr)
 -2 0 -2 0 -2 0
@@ -38,12 +38,10 @@
 # enter list of fleet number and allocation group assignment, if any; terminate with fleet=-9999
 -9999 -1
 -1 #_InputBasis
- #_year seas fleet   catch_or_F basis
-2025 1 1 100000 2
-2026 1 1 0.3940954914028594 99
-2027 1 1 0.3940954914028594 99
-2028 1 1 0.3940954914028594 99
-2029 1 1 0.3940954914028594 99
+ #_year seas fleet  catch_or_F basis
+2025 1 1 75236 2
+2026 1 1 0.324349 99
+2027 1 1 0.324349 99
 -9999 0 0 0 0
 #
 999 # verify end of input 

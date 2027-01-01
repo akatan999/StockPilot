@@ -46,6 +46,14 @@ forecast_cache_provenance_compare <- function(expected, observed) {
   if (length(missing)) return(list(compatible = FALSE,
     reason = paste("Missing provenance fields:", paste(missing, collapse = ", ")),
     mismatches = missing))
+  # File identity is keyed by name, independently of locale-dependent sort order.
+  if (is.list(expected$assessment) && is.list(observed$assessment)) {
+    a <- expected$assessment$files
+    b <- observed$assessment$files
+    if (!is.null(names(a)) && !is.null(names(b)) && !anyDuplicated(names(a)) &&
+        !anyDuplicated(names(b)) && setequal(names(a), names(b)))
+      observed$assessment$files <- b[names(a)]
+  }
   mismatches <- required[!vapply(required, function(nm)
     isTRUE(all.equal(expected[[nm]], observed[[nm]], check.attributes = TRUE)), logical(1))]
   list(compatible = !length(mismatches),

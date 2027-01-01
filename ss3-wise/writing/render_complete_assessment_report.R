@@ -81,8 +81,10 @@ ss3_render_complete_assessment_report <- function(data_file, output_dir,
   source(file.path(template_dir, "..", "workflows", "R", "diagnostic_config.R"))
   source(file.path(template_dir, "..", "workflows", "R", "rendering_helpers.R"))
   source(file.path(template_dir, "..", "workflows", "R", "scorecard_display.R"))
+  source(file.path(template_dir, "..", "workflows", "R", "plotting.R"))
   source(file.path(template_dir, "..", "workflows", "R", "population_biology_plots.R"))
   source(file.path(template_dir, "..", "workflows", "R", "presentation_assets.R"))
+  source(file.path(template_dir, "..", "forecast", "R", "forecast_scenarios.R"))
   source(file.path(template_dir, "..", "forecast", "R", "forecast_reporting.R"))
   diagnostic_config <- ss3_resolve_diagnostic_config(diagnostic_config, preset = "standard")
   scorecard_source <- if (is.null(scorecard_file)) bundle$scorecard else
@@ -276,7 +278,7 @@ ss3_render_complete_assessment_report <- function(data_file, output_dir,
     forecast_output_dir <- normalizePath(forecast_output_dir, winslash = "/", mustWork = TRUE)
     forecast_content <- ss3_forecast_reporting_prepare(forecast_output_dir, output_dir,
       format = "report", forecast_options = diagnostic_config$forecasts,
-      unit_labels = unit_labels, unit_spec = resolved_units)
+      unit_labels = unit_labels, unit_spec = resolved_units, historical_parsed = parsed)
   }
   assembled_lines <- ss3_insert_markdown_section(assembled_lines,
     "<!-- STOCKPILOT_FORECAST_SECTION -->",
@@ -336,19 +338,20 @@ ss3_render_complete_assessment_report <- function(data_file, output_dir,
       stringsAsFactors = FALSE)
     if (!file.exists(report_path)) stop("Quarto did not create ", report_path)
     postprocess_started <- proc.time()[["elapsed"]]
-    if (identical(format, "docx") && inherits(reference_point_content$plots$comparison, "patchwork")) {
+    if (identical(format, "docx")) {
       layout_helper <- file.path(template_dir, "fit_reference_point_figure_docx.ps1")
       powershell <- Sys.which("powershell.exe")
       if (!file.exists(layout_helper) || !nzchar(powershell)) {
-        stop("The Word landscape figure layout helper or Windows PowerShell is unavailable.")
+        stop("The Word document layout helper or Windows PowerShell is unavailable.")
       }
       layout_status <- system2(powershell,
         c("-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-          shQuote(layout_helper), shQuote(report_path)),
+          shQuote(layout_helper), shQuote(report_path),
+          if (!inherits(reference_point_content$plots$comparison, "patchwork")) "-SkipFigureFit"),
         stdout = TRUE, stderr = TRUE)
       status_code <- attr(layout_status, "status")
       if (!is.null(status_code) && status_code != 0L) {
-        stop("Could not fit the reference-point comparison on its Word landscape page: ",
+        stop("Could not finalize the Word document layout: ",
           paste(layout_status, collapse = "\n"))
       }
       message(paste(layout_status, collapse = "\n"))

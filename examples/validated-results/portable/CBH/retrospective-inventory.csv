@@ -1,3 +1,7 @@
 "model","peel","expected_retro_year","observed_retro_year","report_start_year","report_end_year","ss3_version","time_rows","parameter_rows","derived_quantity_rows","status","reason"
 "Central Baltic herring","retro0",2024,2024,1903,2024,"3.30.25.1",127,693,660,"available",""
 "Central Baltic herring","retro-1",2023,2023,1903,2024,"3.30.25.1",127,684,660,"available",""
+"Central Baltic herring","retro-2",2022,2022,1903,2024,"3.30.25.1",127,675,660,"available",""
+"Central Baltic herring","retro-3",2021,2021,1903,2024,"3.30.25.1",127,666,660,"available",""
+"Central Baltic herring","retro-4",2020,2020,1903,2024,"3.30.25.1",127,657,660,"available",""
+"Central Baltic herring","retro-5",2019,2019,1903,2024,"3.30.25.1",127,648,660,"available",""

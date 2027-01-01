@@ -1,4 +1,4 @@
-# StockPilot v1.0
+# StockPilot v1.0.1
 # Full workflow starting from original SS3 input files.
 # Run from the StockPilot repository root.
 # Original assessment files are preserved.
@@ -61,10 +61,10 @@ local({
   if (any(c("output_dir", "stochastic_output_dir", "fitted_control_file") %in% names(cfg$forecast_options)))
     stop("The fresh launcher owns the staged control file and forecast directories.")
 
-  source("ss3-wise/workflows/R/load_workflows.R")
-  ss3_load_workflows()
+  source("ss3-wise/workflows/R/load_workflows.R", local = TRUE)
+  ss3_load_workflows(envir = environment())
 
-  source("ss3-wise/workflows/R/run_stockpilot.R")
+  source("ss3-wise/workflows/R/run_stockpilot.R", local = TRUE)
 
   source("config/preflight.R", local = TRUE)
   cfg <- stockpilot_prepare_run(input_dir, file.path(out, "stockpilot"), modules, cfg)

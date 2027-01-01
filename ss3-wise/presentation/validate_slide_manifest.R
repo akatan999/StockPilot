@@ -182,7 +182,10 @@ ss3_validate_distribution_map <- function(inventory, html, map_available = FALSE
       }
     }
   }
-  map_ok <- map_required && first_data && map_html
+  map_navigation <- in_data && !is.null(html) && grepl(paste0(
+    'href="#/', map_rows$horizontal[[1L]], '/', map_rows$vertical[[1L]], '" data-h="',
+    map_rows$horizontal[[1L]], '" data-v="', map_rows$vertical[[1L]], '"'), html, fixed = TRUE)
+  map_ok <- map_required && first_data && map_html && map_navigation
   data.frame(
     slide_id = "stock-distribution-first-in-data",
     status = if (map_ok) "present" else if (!map_required && !nrow(map_rows))
@@ -201,7 +204,9 @@ ss3_validate_slide_manifest <- function(inventory_file,
                                          html_file = NULL,
                                          output_file = NULL,
                                          content_mode = "full",
-                                         mode_selection_file = NULL) {
+                                         mode_selection_file = NULL,
+                                         distribution_map_expected = FALSE,
+                                         required_scientific_slides = character()) {
   if (!file.exists(inventory_file)) stop("Slide inventory not found: ", inventory_file)
   if (!file.exists(manifest_file)) stop("Canonical slide manifest not found: ", manifest_file)
   inv <- utils::read.csv(inventory_file, stringsAsFactors = FALSE, check.names = FALSE)
@@ -394,6 +399,21 @@ ss3_validate_slide_manifest <- function(inventory_file,
           row$horizontal, '" data-v="', row$vertical, '"'), html, fixed = TRUE)
       add_check(paste0("navigation:", id), nav_ok, "Reference points topic and clickable slide address")
     }
+    scientific_figures <- unique(required_scientific_slides)
+    if (custom) scientific_figures <- intersect(scientific_figures, selected_ids)
+    for (id in scientific_figures) {
+      if (!grepl("^[a-z0-9-]+$", id)) stop("Invalid required scientific slide ID: ", id)
+      tag <- paste0('(?is)<section\\b[^>]*\\bid="', id, '"[^>]*>.*?</section>')
+      block <- regmatches(html, regexpr(tag, html, perl = TRUE))
+      row <- inv[inv$slide_id == id, , drop = FALSE]
+      has_figure <- length(block) == 1L &&
+        grepl('(?is)<img\\b[^>]*src="data:image/', block, perl = TRUE)
+      has_destination <- nrow(row) == 1L && identical(row$topic_key[[1L]], "model") &&
+        grepl(paste0('href="#/', row$horizontal, '/', row$vertical, '" data-h="',
+          row$horizontal, '" data-v="', row$vertical, '"'), html, fixed = TRUE)
+      add_check(paste0("content:", id), has_figure && has_destination,
+        "Expected scientific figure is embedded and its Model destination works structurally", "model")
+    }
     forecast_ids <- c("forecast-configuration", "forecast-scenario-table",
       "forecast-historical_projected_four_panel", "forecast-relative_biomass_fishing_mortality",
       "forecast-catch_vs_F_over_reference", "forecast-subsequent_SSB_vs_F_over_reference",
@@ -505,16 +525,24 @@ ss3_validate_slide_manifest <- function(inventory_file,
       topic_key = "presentation")
     out <- rbind(out, do.call(rbind, checks))
   }
-  map_selected <- if (content_mode == "custom") slide_is_selected("stock-distribution") else TRUE
-  map_check <- ss3_validate_distribution_map(inv, html,
-    map_available = distribution_map_available, map_selected = map_selected)
-  if (isTRUE(distribution_map_available) || any(inv$slide_id == "stock-distribution")) {
+  map_required <- isTRUE(distribution_map_available) || isTRUE(distribution_map_expected)
+  map_check <- ss3_validate_distribution_map(inv, html, map_available = map_required)
+  if (map_required || any(inv$slide_id == "stock-distribution")) {
     out <- rbind(out, data.frame(order = NA_integer_, topic_key = "data",
       slide_id = map_check$slide_id[[1L]], status = map_check$status[[1L]],
       required_count = map_check$required_count[[1L]], found_count = map_check$found_count[[1L]],
       applicability = "verified_map",
       role = "Verified Global SS3 Database stock-area map is embedded and first in the Data window",
       stringsAsFactors = FALSE))
+  }
+  if (length(required_scientific_slides) && !custom) {
+    for (id in unique(required_scientific_slides)) {
+      present <- sum(inv$slide_id == id & inv$topic_key == "model")
+      out <- rbind(out, data.frame(order = NA_integer_, topic_key = "model", slide_id = id,
+        status = if (present == 1L) "present" else "missing_or_wrong_topic",
+        required_count = 1L, found_count = present, applicability = "benchmark_scientific_content",
+        role = "Verified example scientific slide", stringsAsFactors = FALSE))
+    }
   }
   topics <- unique(req$topic_key[req$requirement == "required"])
   for (topic in topics) {

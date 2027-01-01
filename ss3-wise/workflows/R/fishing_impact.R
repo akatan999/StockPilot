@@ -14,11 +14,14 @@ ss3_fishing_impact_calculate <- function(parsed, assessment_dir, cache_dir,
     groups = NULL, plot_types = plot_types,
     spawning_unit = as.character(spawning_unit %||% parsed$SpawnOutputUnits %||% "native SS3 spawning-output units"))
   fingerprint <- ss3_cache_fingerprint(assessment_dir, configuration = settings,
-    code_files = "ss3-wise/workflows/R/fishing_impact.R",
+    code_files = c("ss3-wise/workflows/R/fishing_impact.R", "ss3-wise/workflows/R/native_dynamic_b0.R"),
     packages = c("r4ss", "ss3diags2", "ggplot2", "FLCore"))
   cached <- ss3_cache_get_or_compute(cache_dir, "fishing-impact", fingerprint,
     compute = function() {
-      impact <- ss3diags2::ss3_impact(parsed, type = "cumulative",
+      native_biomass <- ss3_native_dynamic_b0(parsed, assessment_dir)
+      impact_input <- parsed
+      impact_input$Dynamic_Bzero <- native_biomass$data
+      impact <- ss3diags2::ss3_impact(impact_input, type = "cumulative",
         init = "equilibrium", sr = "ss3", M = "ss3")
       if (!inherits(impact, "ss3impact") || !is.data.frame(impact$ssb) ||
           !nrow(impact$ssb) || !is.data.frame(impact$impact) || !nrow(impact$impact))
@@ -38,7 +41,10 @@ ss3_fishing_impact_calculate <- function(parsed, assessment_dir, cache_dir,
           full_fishing_vs_saved_ssb_max_relative_difference = rel_error(check$ss3, check$projected),
           no_fishing_vs_native_dynamic_b0_max_relative_difference = rel_error(check$ss3_dynB0, check$dynB0),
           years = range(check$year, na.rm = TRUE),
-          check_rows = nrow(check)),
+          check_rows = nrow(check),
+          native_source = native_biomass$source,
+          native_historical_max_difference_percent = native_biomass$max_with_fishery_difference_percent,
+          native_unfished_max_difference_percent = native_biomass$max_no_fishing_difference_percent),
         settings = settings,
         ss3diags2_version = as.character(utils::packageVersion("ss3diags2")))
     }, force = force)
@@ -70,7 +76,7 @@ ss3_fishing_impact_calculate <- function(parsed, assessment_dir, cache_dir,
     plot_paths = plot_paths, cache_status = cached$status,
     cache_key = fingerprint$key, cache_file = cached$cache_file,
     assumptions = paste("Native cumulative fleet counterfactual; equilibrium initialization; saved SS3 stock-recruitment and mortality; historical recruitment and fitted spawning contributions retained.",
-      "The method pools dimensions handled by ss3diags2 and does not estimate area-specific fishing impact."))
+      "The package pools model dimensions for this reconstruction. Its no-fishing curve and native SS3 Dynamic B0 are separate counterfactuals."))
 }
 
 ss3_fishing_impact_markdown <- function(result, presentation_mode = "extended") {
@@ -85,7 +91,7 @@ ss3_fishing_impact_markdown <- function(result, presentation_mode = "extended") 
     line = "fishing-impact-annual-fleet")
   notes <- c(
     area = paste0("Native ss3diags2 counterfactual in ", result$spawning_unit,
-      ". Fleet groups are added cumulatively; the full-fishing trajectory is checked against saved SSB and the no-fishing trajectory against native Dynamic B0. This measure is distinct from conventional depletion and from native or Regulated Dynamic B0."),
+      ". Fleet groups are added cumulatively; the full-fishing trajectory is checked against saved SSB and the reconstructed no-fishing trajectory shown alongside native Dynamic B0 for comparison. Regulated Dynamic B0 uses a separate methodology."),
     prop = "Proportions describe each fleet group's share of the cumulative loss under the native ordering; they are not independent stock-status ratios.",
     line = "Annual counterfactual trajectories are shown for the fleet groupings returned by ss3diags2.")
   paste(vapply(types, function(type) paste0(
